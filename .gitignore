@@ -35,3 +35,5 @@ android-app/local.properties
 # Local server logs
 server.err.log
 server.out.log
+android-app/keystore.properties
+android-app/release-keystore.jks

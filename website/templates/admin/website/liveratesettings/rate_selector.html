@@ -1,0 +1,70 @@
+{% extends "admin/base_site.html" %}
+{% load static %}
+
+{% block extrastyle %}
+{{ block.super }}
+<link rel="stylesheet" href="{% static 'website/admin/live_rate_selector.css' %}">
+{% endblock %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+    <a href="{% url 'admin:index' %}">Home</a>
+    &rsaquo; <a href="{% url 'admin:app_list' app_label=opts.app_label %}">{{ opts.app_config.verbose_name }}</a>
+    &rsaquo; Live Rate Adjustments
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="rate-selector">
+    {% if not selected_metal %}
+        <div class="rate-selector__heading">
+            <h2>Select metal</h2>
+            <p>Choose the rate category you want to manage.</p>
+        </div>
+        <div class="rate-selector__grid rate-selector__grid--metals">
+            <a class="rate-selector__card" href="{{ change_url }}?metal=gold">
+                <strong>Gold Rates</strong>
+                <span>Manage Gold RTGS, Gold 999 and Gold 99.50</span>
+            </a>
+            <a class="rate-selector__card" href="{{ change_url }}?metal=silver">
+                <strong>Silver Rates</strong>
+                <span>Manage all Silver rate adjustments</span>
+            </a>
+        </div>
+        <div class="rate-selector__settings">
+            <div class="rate-selector__heading">
+                <h2>Configuration</h2>
+                <p>Manage the API connection and choose which rates are visible.</p>
+            </div>
+            <div class="rate-selector__grid rate-selector__grid--settings">
+                <a class="rate-selector__card rate-selector__card--setting" href="{{ change_url }}?section=api">
+                    <strong>Live Rates API</strong>
+                    <span>Provider URL and API key</span>
+                </a>
+                <a class="rate-selector__card rate-selector__card--setting" href="{{ change_url }}?section=visibility">
+                    <strong>Visible Rate Rows</strong>
+                    <span>Show or hide website and app rates</span>
+                </a>
+            </div>
+        </div>
+    {% else %}
+        <div class="rate-selector__heading">
+            <a class="rate-selector__back" href="{{ change_url }}">← Back to metal selection</a>
+            <h2>{% if selected_metal == "gold" %}Gold Rates{% else %}Silver Rates{% endif %}</h2>
+            <p>Select one rate to open its adjustment form.</p>
+        </div>
+        <div class="rate-selector__grid">
+            {% for group_key, rates in rate_groups.items %}
+                {% if group_key == selected_metal %}
+                    {% for rate_key, rate_label in rates %}
+                        <a class="rate-selector__card rate-selector__card--rate" href="{{ change_url }}?rate={{ rate_key }}">
+                            <strong>{{ rate_label }}</strong>
+                            <span>Open adjustment</span>
+                        </a>
+                    {% endfor %}
+                {% endif %}
+            {% endfor %}
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

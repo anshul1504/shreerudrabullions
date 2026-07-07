@@ -1,6 +1,8 @@
 from django import forms
 from django.contrib import admin
 from django.contrib.auth.models import User
+from django.template.response import TemplateResponse
+from django.urls import reverse
 from django.utils import timezone
 from .models import (
     WebsiteSettings,
@@ -41,6 +43,21 @@ class WebsiteSettingsAdmin(admin.ModelAdmin):
 
 @admin.register(LiveRateSettings)
 class LiveRateSettingsAdmin(admin.ModelAdmin):
+    change_form_template = "admin/website/liveratesettings/change_form.html"
+    RATE_GROUPS = {
+        "gold": (
+            ("gold_rtgs", "Gold RTGS"),
+            ("gold_999", "Gold 999"),
+            ("gold_9950", "Gold 99.50"),
+        ),
+        "silver": (
+            ("silver_rtgs", "Silver RTGS"),
+            ("silver_peti_rtgs", "Silver Peti RTGS"),
+            ("silver_peti_tukda", "Silver Peti Tukda"),
+            ("silver_chorsa_99", "Silver Chorsa 99"),
+            ("silver_kacchi_50_90", "Silver Kacchi (50-90T)"),
+        ),
+    }
     class LiveRateSettingsForm(forms.ModelForm):
         PRODUCT_LABELS = {
             "gold_rtgs": "Gold RTGS",
@@ -60,65 +77,119 @@ class LiveRateSettingsAdmin(admin.ModelAdmin):
         def __init__(self, *args, **kwargs):
             super().__init__(*args, **kwargs)
             for key, label in self.PRODUCT_LABELS.items():
-                self.fields[f"{key}_buy_operator"].label = f"{label} buy adjustment"
-                self.fields[f"{key}_buy_value"].label = f"{label} buy value"
-                self.fields[f"{key}_sell_operator"].label = f"{label} sell adjustment"
-                self.fields[f"{key}_sell_value"].label = f"{label} sell value"
-                self.fields[f"{key}_buy_operator"].help_text = ""
-                self.fields[f"{key}_buy_value"].help_text = ""
-                self.fields[f"{key}_sell_operator"].help_text = ""
-                self.fields[f"{key}_sell_value"].help_text = ""
+                field_labels = {
+                    f"{key}_buy_operator": f"{label} buy adjustment",
+                    f"{key}_buy_value": f"{label} buy value",
+                    f"{key}_sell_operator": f"{label} sell adjustment",
+                    f"{key}_sell_value": f"{label} sell value",
+                }
+                for field_name, field_label in field_labels.items():
+                    if field_name in self.fields:
+                        self.fields[field_name].label = field_label
+                        self.fields[field_name].help_text = ""
+                visibility_labels = {
+                    f"{key}_buy_is_visible": f"Show {label} Buy rate",
+                    f"{key}_sell_is_visible": f"Show {label} Sell rate",
+                }
+                for field_name, field_label in visibility_labels.items():
+                    if field_name in self.fields:
+                        self.fields[field_name].label = field_label
 
     form = LiveRateSettingsForm
-    fieldsets = (
-        ("GoldRates Cloud API", {
-            "description": "Change the live-rate API endpoint or key here. These admin values override .env/settings.py when filled.",
-            "fields": (
-                "goldrates_cloud_api_url",
-                "goldrates_cloud_api_key",
-            ),
-        }),
-        ("Visible Rows", {
-            "description": "Turn rows on/off for the live rates table.",
-            "fields": (
-                "gold_rtgs_is_active",
-                "gold_999_is_active",
-                "gold_9950_is_active",
-                "silver_rtgs_is_active",
-                "silver_peti_rtgs_is_active",
-                "silver_peti_tukda_is_active",
-                "silver_chorsa_99_is_active",
-                "silver_kacchi_50_90_is_active",
-            ),
-        }),
-        ("Gold Rows", {
-            "description": "These values are applied directly to fetched live Buy/Sell rates. Select Addition (+) or Subtraction (-), then enter the value.",
-            "fields": (
-                ("gold_rtgs_buy_operator", "gold_rtgs_buy_value"),
-                ("gold_rtgs_sell_operator", "gold_rtgs_sell_value"),
-                ("gold_999_buy_operator", "gold_999_buy_value"),
-                ("gold_999_sell_operator", "gold_999_sell_value"),
-                ("gold_9950_buy_operator", "gold_9950_buy_value"),
-                ("gold_9950_sell_operator", "gold_9950_sell_value"),
-            ),
-        }),
-        ("Silver Rows", {
-            "description": "These values are applied directly to fetched live Buy/Sell rates. Select Addition (+) or Subtraction (-), then enter the value.",
-            "fields": (
-                ("silver_rtgs_buy_operator", "silver_rtgs_buy_value"),
-                ("silver_rtgs_sell_operator", "silver_rtgs_sell_value"),
-                ("silver_peti_rtgs_buy_operator", "silver_peti_rtgs_buy_value"),
-                ("silver_peti_rtgs_sell_operator", "silver_peti_rtgs_sell_value"),
-                ("silver_peti_tukda_buy_operator", "silver_peti_tukda_buy_value"),
-                ("silver_peti_tukda_sell_operator", "silver_peti_tukda_sell_value"),
-                ("silver_chorsa_99_buy_operator", "silver_chorsa_99_buy_value"),
-                ("silver_chorsa_99_sell_operator", "silver_chorsa_99_sell_value"),
-                ("silver_kacchi_50_90_buy_operator", "silver_kacchi_50_90_buy_value"),
-                ("silver_kacchi_50_90_sell_operator", "silver_kacchi_50_90_sell_value"),
-            ),
-        }),
-    )
     list_display = ("__str__", "gold_rtgs_preview", "silver_rtgs_preview", "active_rows_preview")
+
+    def get_fieldsets(self, request, obj=None):
+        section = request.GET.get("section", "")
+        if section == "api":
+            return (
+                ("GoldRates Cloud API", {
+                    "description": "Configure the provider endpoint and API key used for live bullion rates.",
+                    "fields": ("goldrates_cloud_api_url", "goldrates_cloud_api_key"),
+                }),
+            )
+        if section == "visibility":
+            return (
+                ("Mobile App Pages", {
+                    "description": "Show or hide Home and Products in the mobile app navigation.",
+                    "fields": (
+                        "app_home_page_is_visible",
+                        "app_products_page_is_visible",
+                    ),
+                }),
+                ("Visible Rate Rows", {
+                    "description": "Choose which complete rate rows are displayed.",
+                    "fields": (
+                        "gold_rtgs_is_active",
+                        "gold_999_is_active",
+                        "gold_9950_is_active",
+                        "silver_rtgs_is_active",
+                        "silver_peti_rtgs_is_active",
+                        "silver_peti_tukda_is_active",
+                        "silver_chorsa_99_is_active",
+                        "silver_kacchi_50_90_is_active",
+                    ),
+                }),
+            )
+        rate_key = request.GET.get("rate", "")
+        label = self.LiveRateSettingsForm.PRODUCT_LABELS.get(rate_key)
+        if not label:
+            return ()
+        return (
+            (f"{label} Adjustment", {
+                "description": "Choose Addition (+) or Subtraction (-), enter the value, then save.",
+                "fields": (
+                    (f"{rate_key}_buy_is_visible", f"{rate_key}_sell_is_visible"),
+                    (f"{rate_key}_buy_operator", f"{rate_key}_buy_value"),
+                    (f"{rate_key}_sell_operator", f"{rate_key}_sell_value"),
+                ),
+            }),
+        )
+
+    def change_view(self, request, object_id, form_url="", extra_context=None):
+        rate_key = request.GET.get("rate", "")
+        section = request.GET.get("section", "")
+        metal = request.GET.get("metal", "")
+        valid_rates = {
+            key: (group_key, label)
+            for group_key, rates in self.RATE_GROUPS.items()
+            for key, label in rates
+        }
+        if rate_key not in valid_rates and section not in {"api", "visibility"}:
+            context = {
+                **self.admin_site.each_context(request),
+                "title": "Live Rate Adjustments",
+                "opts": self.model._meta,
+                "object_id": object_id,
+                "change_url": reverse(
+                    "admin:website_liveratesettings_change",
+                    args=(object_id,),
+                ),
+                "selected_metal": metal if metal in self.RATE_GROUPS else "",
+                "rate_groups": self.RATE_GROUPS,
+            }
+            return TemplateResponse(
+                request,
+                "admin/website/liveratesettings/rate_selector.html",
+                context,
+            )
+        if section in {"api", "visibility"}:
+            label = "Live Rates API Settings" if section == "api" else "Visible Rate Rows"
+            selector_url = reverse(
+                "admin:website_liveratesettings_change",
+                args=(object_id,),
+            )
+        else:
+            group_key, label = valid_rates[rate_key]
+            selector_url = (
+                reverse("admin:website_liveratesettings_change", args=(object_id,))
+                + f"?metal={group_key}"
+            )
+        extra_context = {
+            **(extra_context or {}),
+            "title": label if section else f"{label} Adjustment",
+            "rate_selector_url": selector_url,
+        }
+        return super().change_view(request, object_id, form_url, extra_context)
 
     @admin.display(description="Gold RTGS")
     def gold_rtgs_preview(self, obj):
@@ -141,6 +212,7 @@ class LiveRateSettingsAdmin(admin.ModelAdmin):
 
     def get_queryset(self, request):
         return super().get_queryset(request).filter(pk=WebsiteSettings.objects.first().pk) if WebsiteSettings.objects.exists() else super().get_queryset(request).none()
+
 
 
 @admin.register(OurRatesSettings)

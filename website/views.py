@@ -215,6 +215,25 @@ def _rate_midpoint(row):
     return bid if bid is not None else ask
 
 
+def _normalize_market_symbol(value):
+    return " ".join(
+        "".join(character if character.isalnum() else " " for character in str(value).upper()).split()
+    )
+
+
+def _market_row_by_alias(rows, *aliases):
+    normalized_rows = {
+        _normalize_market_symbol(row.get("symbol", "")): row
+        for row in rows
+        if isinstance(row, dict)
+    }
+    for alias in aliases:
+        row = normalized_rows.get(_normalize_market_symbol(alias))
+        if row:
+            return row
+    return {}
+
+
 def _spread_pair(base_rate, spread_pct):
     if base_rate is None:
         return None, None
@@ -287,16 +306,11 @@ def _fetch_market_bullion_rates():
             with urlopen(request, timeout=8) as response:
                 payload = json.loads(response.read().decode("utf-8"))
             rows = payload.get("data", []) if isinstance(payload, dict) else []
-            by_symbol = {
-                str(row.get("symbol", "")).strip().upper(): row
-                for row in rows
-                if isinstance(row, dict)
-            }
-            gold_row = by_symbol.get("GOLD COSTING", {})
-            silver_row = by_symbol.get("SILVER COSTING", {})
-            usd_row = by_symbol.get("INR", {})
-            gold_usd_row = by_symbol.get("GOLD($)", {})
-            silver_usd_row = by_symbol.get("SILVER($)", {})
+            gold_row = _market_row_by_alias(rows, "GOLD COSTING", "INDIA GOLD")
+            silver_row = _market_row_by_alias(rows, "SILVER COSTING", "INDIA SILVER")
+            usd_row = _market_row_by_alias(rows, "INR", "INR(₹)")
+            gold_usd_row = _market_row_by_alias(rows, "GOLD($)", "GOLD($).")
+            silver_usd_row = _market_row_by_alias(rows, "SILVER($)")
             gold_buy = _to_float(gold_row.get("bid"))
             gold_sell = _to_float(gold_row.get("ask"))
             silver_buy = _to_float(silver_row.get("bid"))
@@ -473,6 +487,10 @@ def get_bullion_rate_rows(site=None, market=None):
             )
         if not market_open:
             buy = None
+            sell = None
+        if site and not getattr(site, f"{key}_buy_is_visible", True):
+            buy = None
+        if site and not getattr(site, f"{key}_sell_is_visible", True):
             sell = None
         rows.append({
             "key": key,

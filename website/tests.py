@@ -4,6 +4,7 @@ from django.contrib.auth.models import User
 from django.contrib.auth.hashers import make_password
 from django.urls import reverse
 from unittest.mock import patch
+import json
 
 from .models import AppSignupRequest, ContactEnquiry, Product, ProductCategory, WebsiteSettings
 
@@ -136,6 +137,71 @@ class WebsiteSmokeTests(TestCase):
         self.assertFalse(payload["market_open"])
         self.assertEqual(payload["our_rate_rows"][0]["buy"], "")
         self.assertEqual(payload["our_rate_rows"][0]["sell"], "")
+
+    def test_rate_side_visibility_hides_only_selected_value(self):
+        site = WebsiteSettings.objects.get(id=1)
+        site.gold_rtgs_buy_is_visible = False
+        site.save(update_fields=["gold_rtgs_buy_is_visible"])
+        market = {
+            "gold_10gm": 1000,
+            "gold_10gm_bid": 990,
+            "gold_10gm_ask": 1010,
+            "silver_1kg": 2000,
+            "source": "Test",
+            "updated": "Now",
+            "market_open": True,
+        }
+        with patch("website.views._fetch_market_bullion_rates", return_value=market):
+            payload = self.client.get(reverse("website:bullion_rates_data")).json()
+
+        row = next(row for row in payload["rate_rows"] if row["key"] == "gold_rtgs")
+        self.assertEqual(row["buy"], "")
+        self.assertEqual(row["sell"], "1,010")
+
+    def test_silver_kacchi_sell_is_regular_visible_rate(self):
+        market = {
+            "gold_10gm": 1000,
+            "silver_1kg": 2000,
+            "silver_1kg_bid": 1990,
+            "silver_1kg_ask": 2010,
+            "source": "Test",
+            "updated": "Now",
+            "market_open": True,
+        }
+        with patch("website.views._fetch_market_bullion_rates", return_value=market):
+            payload = self.client.get(reverse("website:bullion_rates_data")).json()
+
+        row = next(row for row in payload["rate_rows"] if row["key"] == "silver_kacchi_50_90")
+        self.assertEqual(row["sell"], "2,010")
+
+    def test_goldrates_cloud_current_symbols_are_parsed(self):
+        payload = {
+            "status": "success",
+            "date": "2026-06-22 18:09:00",
+            "data": [
+                {"symbol": "Gold($).", "bid": "4204.75", "ask": "4205.40"},
+                {"symbol": "Silver($)", "bid": "66.35", "ask": "66.38"},
+                {"symbol": "INR(₹)", "bid": "94.680", "ask": "94.690"},
+                {"symbol": "India Gold", "bid": "148850", "ask": "148904", "high": "149100", "low": "148500"},
+                {"symbol": "India Silver", "bid": "237839", "ask": "237949", "high": "239000", "low": "236500"},
+            ],
+        }
+        response = patch("website.views.urlopen").start()
+        self.addCleanup(patch.stopall)
+        response.return_value.__enter__.return_value.read.return_value = json.dumps(payload).encode()
+
+        from .views import _fetch_market_bullion_rates
+
+        market = _fetch_market_bullion_rates()
+
+        self.assertEqual(market["source"], "GoldRates Cloud")
+        self.assertTrue(market["market_open"])
+        self.assertEqual(market["gold_10gm_bid"], 148850)
+        self.assertEqual(market["gold_10gm_ask"], 148904)
+        self.assertEqual(market["silver_1kg_bid"], 237839)
+        self.assertEqual(market["silver_1kg_ask"], 237949)
+        self.assertAlmostEqual(market["usd_inr"], 94.685)
+        self.assertAlmostEqual(market["gold_usd"], 4205.075)
 
     def test_footer_renders_admin_phone_numbers(self):
         site = WebsiteSettings.objects.get(id=1)
@@ -325,6 +391,69 @@ class WebsiteSmokeTests(TestCase):
             content_type="application/json",
         )
         self.assertEqual(login_response.status_code, 200)
+
+    def test_authenticated_app_user_can_delete_account(self):
+        user = User.objects.create_user(
+            username="9876543220",
+            password="DeletePass123!",
+            first_name="Delete User",
+            email="delete@example.com",
+        )
+        AppSignupRequest.objects.create(
+            name="Delete User",
+            mobile="9876543220",
+            email="delete@example.com",
+            password_hash=user.password,
+            status=AppSignupRequest.STATUS_APPROVED,
+        )
+        login_response = self.client.post(
+            "/api/v1/auth/login/",
+            data={"mobile": "9876543220", "password": "DeletePass123!"},
+            content_type="application/json",
+        )
+        token = login_response.json()["access"]
+
+        response = self.client.post(
+            "/api/v1/profile/delete-account/",
+            data={"current_password": "DeletePass123!", "reason": "No longer needed"},
+            content_type="application/json",
+            HTTP_AUTHORIZATION=f"Bearer {token}",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(User.objects.filter(username="9876543220").exists())
+        self.assertFalse(AppSignupRequest.objects.filter(mobile="9876543220").exists())
+        enquiry = ContactEnquiry.objects.latest("id")
+        self.assertEqual(enquiry.subject, "App account deletion request")
+
+    def test_delete_account_requires_current_password(self):
+        user = User.objects.create_user(
+            username="9876543221",
+            password="DeletePass123!",
+            first_name="Delete User",
+        )
+        AppSignupRequest.objects.create(
+            name="Delete User",
+            mobile="9876543221",
+            password_hash=user.password,
+            status=AppSignupRequest.STATUS_APPROVED,
+        )
+        login_response = self.client.post(
+            "/api/v1/auth/login/",
+            data={"mobile": "9876543221", "password": "DeletePass123!"},
+            content_type="application/json",
+        )
+        token = login_response.json()["access"]
+
+        response = self.client.post(
+            "/api/v1/profile/delete-account/",
+            data={"current_password": "wrong-pass"},
+            content_type="application/json",
+            HTTP_AUTHORIZATION=f"Bearer {token}",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertTrue(User.objects.filter(username="9876543221").exists())
 
 
 class FrontendSeleniumTests(StaticLiveServerTestCase):

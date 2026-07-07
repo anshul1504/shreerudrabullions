@@ -185,7 +185,7 @@
                     </div>
                     <div class="side-box dealer-box">
                         <span class="side-label">Sell</span>
-                        <div class="side-value" data-rate-field="sell">{% if row.key == 'silver_kacchi_50_90' %}-{% elif row.sell %}Rs {{ row.sell }}{% else %}-{% endif %}</div>
+                        <div class="side-value" data-rate-field="sell">{% if row.sell %}Rs {{ row.sell }}{% else %}-{% endif %}</div>
                     </div>
                 </div>
                 {% empty %}
@@ -236,11 +236,6 @@
             ["label", "metal", "formula", "unit", "high", "low", "buy", "sell"].forEach(function (field) {
                 var target = el.querySelector('[data-rate-field="' + field + '"]');
                 if (target) {
-                    if (row.key === "silver_kacchi_50_90" && field === "sell") {
-                        target.textContent = "-";
-                        target.classList.remove("rate-up", "rate-down");
-                        return;
-                    }
                     target.textContent = valueText(row, field);
                     if (field === "sell") {
                         var currentSell = parseFloat(String(row.sell || "").replace(/,/g, ""));

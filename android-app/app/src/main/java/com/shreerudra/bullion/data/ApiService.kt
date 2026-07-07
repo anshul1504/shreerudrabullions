@@ -39,6 +39,12 @@ interface ApiService {
         @Body request: ProfileUpdateRequest,
     ): MessageResponse
 
+    @POST("profile/delete-account/")
+    suspend fun deleteAccount(
+        @Header("Authorization") authorization: String,
+        @Body request: DeleteAccountRequest,
+    ): MessageResponse
+
     @GET("home/")
     suspend fun home(@Header("Authorization") authorization: String): HomeInfo
 

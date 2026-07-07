@@ -46,6 +46,11 @@ object SessionStore {
         save()
     }
 
+    fun updateAccessToken(token: String) {
+        accessToken = token
+        save()
+    }
+
     fun setPendingSignup(mobileNumber: String) {
         pendingSignupMobile = mobileNumber
         save()
@@ -61,6 +66,8 @@ object SessionStore {
         refreshToken = ""
         userName = ""
         mobile = ""
+        pendingSignupMobile = ""
+        fcmToken = ""
         appContext
             ?.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             ?.edit()

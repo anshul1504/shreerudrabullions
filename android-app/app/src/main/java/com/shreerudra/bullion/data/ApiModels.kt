@@ -38,6 +38,11 @@ data class ForgotPasswordRequest(
     val confirm_password: String,
 )
 
+data class DeleteAccountRequest(
+    val current_password: String,
+    val reason: String = "",
+)
+
 data class MessageResponse(
     val message: String,
 )
@@ -149,6 +154,8 @@ data class HomeInfo(
     val weekday_time: String = "",
     val sunday_label: String = "",
     val sunday_time: String = "",
+    val app_home_page_is_visible: Boolean = true,
+    val app_products_page_is_visible: Boolean = true,
     val sliders: List<HomeSliderItem> = emptyList(),
     val categories: List<HomeCategoryItem> = emptyList(),
     val products: List<HomeProductItem> = emptyList(),

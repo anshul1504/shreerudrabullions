@@ -218,6 +218,8 @@ class AppHomeAPIView(APIView):
                 "weekday_time": site.weekday_time if site else "",
                 "sunday_label": site.sunday_label if site else "",
                 "sunday_time": site.sunday_time if site else "",
+                "app_home_page_is_visible": site.app_home_page_is_visible if site else True,
+                "app_products_page_is_visible": site.app_products_page_is_visible if site else True,
                 "sliders": [
                     {
                         "title": slide.title,
@@ -372,6 +374,29 @@ class ProfileUpdateRequestView(APIView):
             message=message,
         )
         return Response({"message": "Your profile changes have been submitted for admin approval."}, status=status.HTTP_201_CREATED)
+
+
+class DeleteAccountView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        password = str(request.data.get("current_password", ""))
+        reason = str(request.data.get("reason", "")).strip()
+        user = authenticate(request, username=request.user.username, password=password)
+        if not user:
+            return Response({"detail": "Current password is incorrect."}, status=status.HTTP_400_BAD_REQUEST)
+
+        ContactEnquiry.objects.create(
+            name=request.user.get_full_name() or request.user.first_name or request.user.username,
+            email=request.user.email or "app-delete@local.invalid",
+            phone=request.user.username,
+            enquiry_type="bulk_order",
+            subject="App account deletion request",
+            message=reason or "User requested permanent account deletion from the Android app.",
+        )
+        AppSignupRequest.objects.filter(mobile=request.user.username).delete()
+        request.user.delete()
+        return Response({"message": "Your account has been deleted permanently."})
 
 
 class LiveRatesAPIView(APIView):

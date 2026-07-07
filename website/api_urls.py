@@ -13,6 +13,7 @@ urlpatterns = [
     path("auth/refresh/", TokenRefreshView.as_view(), name="token_refresh"),
     path("profile/", api_views.ProfileView.as_view(), name="profile"),
     path("profile/update-request/", api_views.ProfileUpdateRequestView.as_view(), name="profile_update_request"),
+    path("profile/delete-account/", api_views.DeleteAccountView.as_view(), name="delete_account"),
     path("home/", api_views.AppHomeAPIView.as_view(), name="home"),
     path("about/", api_views.AppAboutAPIView.as_view(), name="about"),
     path("live-rates/", api_views.LiveRatesAPIView.as_view(), name="live_rates"),

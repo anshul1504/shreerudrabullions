@@ -107,6 +107,7 @@ import com.shreerudra.bullion.data.AppNotifier
 import com.shreerudra.bullion.data.ApprovalStatusWorker
 import com.shreerudra.bullion.data.ContactInfo
 import com.shreerudra.bullion.data.ContactRequest
+import com.shreerudra.bullion.data.DeleteAccountRequest
 import com.shreerudra.bullion.data.ForgotPasswordRequest
 import com.shreerudra.bullion.data.HomeInfo
 import com.shreerudra.bullion.data.HomeCategoryItem
@@ -170,7 +171,7 @@ fun ShreeRudraApp() {
     MaterialTheme(typography = AppTypography) {
         var showSplash by remember { mutableStateOf(true) }
         LaunchedEffect(Unit) {
-            delay(1500)
+            delay(3400)
             showSplash = false
         }
         if (showSplash) {
@@ -204,10 +205,10 @@ fun ShreeRudraApp() {
 @Composable
 private fun SplashScreen() {
     var animate by remember { mutableStateOf(false) }
-    val logoScale by animateFloatAsState(
-        targetValue = if (animate) 1f else 0.82f,
-        animationSpec = tween(durationMillis = 850, easing = FastOutSlowInEasing),
-        label = "logoScale",
+    val logoTranslationY by animateFloatAsState(
+        targetValue = if (animate) -410f else -1250f,
+        animationSpec = tween(durationMillis = 1350, easing = FastOutSlowInEasing),
+        label = "logoTranslationY",
     )
     val logoAlpha by animateFloatAsState(
         targetValue = if (animate) 1f else 0f,
@@ -219,24 +220,64 @@ private fun SplashScreen() {
         animate = true
     }
 
-    Box(Modifier.fillMaxSize()) {
-        BullionBackground()
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Dark),
+    ) {
+        Image(
+            painter = painterResource(R.drawable.splash_om_bg),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize(),
+        )
         Box(
             Modifier
                 .fillMaxSize()
-                .background(Color(0x99111318)),
+                .background(Dark.copy(alpha = 0.18f)),
         )
-        Image(
-            painter = painterResource(R.drawable.app_logo),
-            contentDescription = "Shree Rudra Bullion",
-            contentScale = ContentScale.Crop,
+        Column(
             modifier = Modifier
                 .align(Alignment.Center)
-                .size(190.dp)
-                .scale(logoScale)
-                .graphicsLayer { alpha = logoAlpha }
-                .clip(CircleShape)
-                .background(Color.White, CircleShape),
+                .graphicsLayer {
+                    alpha = logoAlpha
+                    translationY = logoTranslationY
+                },
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Image(
+                painter = painterResource(R.drawable.app_logo),
+                contentDescription = "Shree Rudra Bullion",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .size(138.dp)
+                    .clip(CircleShape)
+                    .background(Color.White, CircleShape)
+                    .border(1.dp, Color.White.copy(alpha = 0.72f), CircleShape),
+            )
+            Spacer(Modifier.height(14.dp))
+            Text(
+                "SHREE RUDRA BULLION",
+                color = Color.White,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.ExtraBold,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "Purity • Trust • Live Rates",
+                color = Color.White.copy(alpha = 0.72f),
+                fontSize = 12.sp,
+                textAlign = TextAlign.Center,
+            )
+        }
+        CircularProgressIndicator(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 54.dp)
+                .size(22.dp),
+            color = Color.White.copy(alpha = 0.85f),
+            strokeWidth = 2.dp,
         )
     }
 }
@@ -257,6 +298,7 @@ private fun AuthScreen(onLoggedIn: () -> Unit) {
                             approvalMessage = it.message
                             AppNotifier.showApproved()
                         } else if (it.status == "rejected") {
+                            SessionStore.setPendingSignup("")
                             approvalMessage = it.message
                         }
                     }
@@ -266,7 +308,7 @@ private fun AuthScreen(onLoggedIn: () -> Unit) {
     }
 
     Box(Modifier.fillMaxSize()) {
-        BullionBackground()
+        OmThemeBackground(overlayAlpha = 0.68f)
         Box(
             Modifier
                 .fillMaxSize()
@@ -307,7 +349,7 @@ private fun AuthScreen(onLoggedIn: () -> Unit) {
 @Composable
 private fun SignedOutScreen(message: String, onSignInAgain: () -> Unit) {
     Box(Modifier.fillMaxSize()) {
-        BullionBackground()
+        OmThemeBackground(overlayAlpha = 0.68f)
         Box(
             Modifier
                 .fillMaxSize()
@@ -653,14 +695,25 @@ private fun DashboardScreen(onLogout: () -> Unit) {
     var profileResetSignal by remember { mutableStateOf(0) }
     var selectedProductSlug by remember { mutableStateOf<String?>(null) }
     var contact by remember { mutableStateOf<ContactInfo?>(null) }
+    var showHomeTab by remember { mutableStateOf(true) }
+    var showProductsTab by remember { mutableStateOf(true) }
     LaunchedEffect(Unit) {
         runCatching { ApiClient.service.contact(SessionStore.authorization) }
             .onSuccess { contact = it }
+        runCatching { ApiClient.service.home(SessionStore.authorization) }
+            .onSuccess {
+                showHomeTab = it.app_home_page_is_visible
+                showProductsTab = it.app_products_page_is_visible
+                if ((!showHomeTab && tab == "home") || (!showProductsTab && tab == "products")) {
+                    tab = "rates"
+                    selectedProductSlug = null
+                }
+            }
     }
     val quickPhone = contact?.let { (it.footer_phone_numbers.firstOrNull() ?: it.phone).ifBlank { SessionStore.mobile } } ?: SessionStore.mobile
-    val tabs = listOf(
-        DashboardTab("home", "Home", Icons.Outlined.Home),
-        DashboardTab("products", "Products", Icons.Outlined.Inventory2),
+    val tabs = listOfNotNull(
+        DashboardTab("home", "Home", Icons.Outlined.Home).takeIf { showHomeTab },
+        DashboardTab("products", "Products", Icons.Outlined.Inventory2).takeIf { showProductsTab },
         DashboardTab("rates", "Live", Icons.AutoMirrored.Outlined.ShowChart),
         DashboardTab("about", "About", Icons.Outlined.WorkspacePremium),
         DashboardTab("profile", "Profile", Icons.Outlined.Person),
@@ -792,7 +845,7 @@ private fun QuickContactActions(modifier: Modifier = Modifier, onCall: () -> Uni
 private fun DashboardHeader(activeTab: String) {
     val title = when (activeTab) {
         "home" -> "Welcome"
-        "products" -> "Bullion & Jewellery"
+        "products" -> "Products"
         "about" -> "About Us"
         "profile" -> "My Account"
         else -> "Live Rates"
@@ -824,14 +877,18 @@ private fun DashboardHeader(activeTab: String) {
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(title, color = TextDark, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
-            Text(subtitle, color = Muted, fontSize = 14.sp, lineHeight = 20.sp)
+            if (activeTab != "rates") {
+                Text(subtitle, color = Muted, fontSize = 14.sp, lineHeight = 20.sp)
+            }
         }
-        Box(
-            modifier = Modifier
-                .background(Gold.copy(alpha = 0.12f), RoundedCornerShape(18.dp))
-                .padding(horizontal = 10.dp, vertical = 6.dp),
-        ) {
-            Text("Member", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        if (activeTab != "rates") {
+            Box(
+                modifier = Modifier
+                    .background(Gold.copy(alpha = 0.12f), RoundedCornerShape(18.dp))
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+            ) {
+                Text("Member", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            }
         }
     }
 }
@@ -923,12 +980,17 @@ private fun HomeScreen(onViewProducts: () -> Unit, onProductClick: (String) -> U
 }
 
 @Composable
-private fun BullionBackground() {
+private fun OmThemeBackground(overlayAlpha: Float) {
     Image(
-        painter = painterResource(R.drawable.auth_bullion_bg),
+        painter = painterResource(R.drawable.splash_om_bg),
         contentDescription = null,
         contentScale = ContentScale.Crop,
         modifier = Modifier.fillMaxSize(),
+    )
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Dark.copy(alpha = overlayAlpha)),
     )
 }
 
@@ -1342,12 +1404,21 @@ private fun LiveRatesScreen(onAuthExpired: () -> Unit) {
     var data by remember { mutableStateOf<LiveRatesResponse?>(null) }
     var error by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(true) }
+    var rateMovements by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
     val scope = rememberCoroutineScope()
 
     suspend fun refreshRates(showLoader: Boolean = false) {
         if (showLoader || data == null) loading = true
         runCatching { ApiClient.service.liveRates(SessionStore.authorization) }
             .onSuccess {
+                val previousRows = data?.rows?.associateBy { row -> row.key }.orEmpty()
+                rateMovements = it.rows.flatMap { row ->
+                    val previous = previousRows[row.key]
+                    listOf(
+                        "${row.key}:buy" to compareRateValues(row.buy, previous?.buy),
+                        "${row.key}:sell" to compareRateValues(row.sell, previous?.sell),
+                    )
+                }.toMap()
                 data = it
                 error = ""
                 loading = false
@@ -1379,19 +1450,40 @@ private fun LiveRatesScreen(onAuthExpired: () -> Unit) {
         return
     }
     data?.let { rates ->
-        LiveStatusBar(
-            updated = rates.rate_updated,
-            loading = loading,
-            onRefresh = { scope.launch { refreshRates(showLoader = true) } },
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End,
+        ) {
+            Button(
+                onClick = { scope.launch { refreshRates(showLoader = true) } },
+                enabled = !loading,
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Dark),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+            ) {
+                if (loading) {
+                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = Color.White)
+                } else {
+                    Icon(Icons.Outlined.Refresh, contentDescription = "Refresh live rates", modifier = Modifier.size(17.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Refresh", fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
         if (error.isNotBlank()) {
             MessageText(error)
         }
-        Spacer(Modifier.height(12.dp))
-        SectionTitle("Market Board", "Live Rates")
         RateTableHeader()
         rates.rows.forEach { row ->
-            RateRowCard(row.label, row.unit, row.buy, if (row.key == "silver_kacchi_50_90") "" else row.sell)
+            RateRowCard(
+                row.label,
+                row.unit,
+                row.buy,
+                row.sell,
+                rateMovements["${row.key}:buy"] ?: 0,
+                rateMovements["${row.key}:sell"] ?: 0,
+            )
         }
         if (rates.rows.isEmpty()) {
             EmptyCard("Live rates are currently unavailable. Please check back shortly.")
@@ -1427,8 +1519,7 @@ private fun LiveMarketRatesBox(rates: LiveRatesResponse) {
                 }
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("Live Market Rates", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
-                    Text("Base market indicators", color = Color.White.copy(alpha = 0.62f), fontSize = 11.sp)
+                    Text("Market Futures", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
                 }
                 Box(
                     modifier = Modifier
@@ -1499,7 +1590,7 @@ private fun ProductsScreen(
         ProductDetailScreen(slug = selectedSlug, onBack = { onSelectedSlugChange(null) }, onAuthExpired = onAuthExpired)
         return
     }
-    SectionTitle("PRODUCTS", "Bullion & Jewellery Inventory")
+    SectionTitle("PRODUCTS", "Product Inventory")
     if (error.isNotBlank()) ErrorCard(error)
     products?.let { list ->
         val categories = listOf("All") + list.map { it.category }.filter { it.isNotBlank() }.distinct()
@@ -1529,7 +1620,7 @@ private fun ProductsScreen(
                 search = it
                 page = 0
             },
-            placeholder = "Search products, metal, purity",
+            placeholder = "Search products",
         )
         Spacer(Modifier.height(12.dp))
         ProductToolbar(
@@ -2153,8 +2244,9 @@ private fun ProfileScreen(resetSignal: Int, onLogout: () -> Unit) {
         ) {
             ProfileTopBar(
                 title = when (section) {
-                "edit" -> "Edit Profile"
+                    "edit" -> "Edit Profile"
                     "password" -> "Reset Password"
+                    "delete" -> "Delete Account"
                     "support" -> "Help & Support"
                     "privacy" -> "Privacy Policy"
                     else -> "Profile"
@@ -2173,11 +2265,13 @@ private fun ProfileScreen(resetSignal: Int, onLogout: () -> Unit) {
             when (section) {
                 "edit" -> ProfileDetailsSection()
                 "password" -> PasswordResetProfileSection()
+                "delete" -> DeleteAccountSection(onDeleted = onLogout)
                 "support" -> ContactProfileSection()
                 "privacy" -> PrivacyPolicySection()
                 else -> ProfileMenuCard {
                     ProfileMenuRow("Edit Profile", Icons.Outlined.Edit) { section = "edit" }
                     ProfileMenuRow("Reset Password", Icons.Outlined.Security) { section = "password" }
+                    ProfileMenuRow("Delete Account", Icons.Outlined.Delete, SellRed) { section = "delete" }
                     ProfileMenuRow("Help & Support", Icons.Outlined.SupportAgent) { section = "support" }
                     ProfileMenuRow("Privacy Policy", Icons.Outlined.Lock) { section = "privacy" }
                     ProfileMenuRow("Logout", Icons.Outlined.Delete, SellRed, showDivider = false) { showLogoutDialog = true }
@@ -2520,6 +2614,54 @@ private fun PasswordResetProfileSection() {
 }
 
 @Composable
+private fun DeleteAccountSection(onDeleted: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var password by remember { mutableStateOf("") }
+    var reason by remember { mutableStateOf("") }
+    var message by remember { mutableStateOf("") }
+    var loading by remember { mutableStateOf(false) }
+
+    SectionTitle("Security", "Delete Account")
+    Panel {
+        Text(
+            "This will permanently remove your app account and login access. Enter your current password to confirm.",
+            color = Muted,
+            fontSize = 13.sp,
+            lineHeight = 19.sp,
+        )
+        Spacer(Modifier.height(12.dp))
+        Field(value = password, onValueChange = { password = it; message = "" }, label = "Current password", password = true)
+        Field(value = reason, onValueChange = { reason = it; message = "" }, label = "Reason (optional)")
+        PrimaryButton("Delete Account", loading = loading) {
+            if (password.isBlank()) {
+                message = "Please enter your current password."
+                return@PrimaryButton
+            }
+            scope.launch {
+                loading = true
+                message = ""
+                runCatching {
+                    ApiClient.service.deleteAccount(
+                        SessionStore.authorization,
+                        DeleteAccountRequest(
+                            current_password = password,
+                            reason = reason.trim(),
+                        ),
+                    )
+                }.onSuccess {
+                    SessionStore.clear()
+                    onDeleted()
+                }.onFailure {
+                    message = apiMessage(it, "Unable to delete your account right now.")
+                }
+                loading = false
+            }
+        }
+        if (message.isNotBlank()) MessageText(message)
+    }
+}
+
+@Composable
 private fun SectionTitle(eyebrow: String, title: String) {
     Text(eyebrow.uppercase(), color = Gold, fontWeight = FontWeight.Bold, fontSize = 13.sp)
     Text(title, color = Dark, fontWeight = FontWeight.Bold, fontSize = 24.sp)
@@ -2669,50 +2811,6 @@ private fun NavButton(item: DashboardTab, active: Boolean, modifier: Modifier = 
 }
 
 @Composable
-private fun LiveStatusBar(updated: String, loading: Boolean, onRefresh: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(Color.White, RoundedCornerShape(18.dp))
-            .border(1.dp, Line, RoundedCornerShape(18.dp))
-            .padding(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier = Modifier
-                .background(BuyGreen.copy(alpha = 0.12f), RoundedCornerShape(14.dp))
-                .padding(horizontal = 10.dp, vertical = 5.dp),
-        ) {
-            Text("LIVE", color = BuyGreen, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
-        }
-        Spacer(Modifier.width(10.dp))
-        Column(Modifier.weight(1f)) {
-            Text("Live update time", color = Dark, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
-            Text(updated.ifBlank { "-" }, color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-        }
-        Button(
-            onClick = onRefresh,
-            enabled = !loading,
-            shape = RoundedCornerShape(14.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Dark, disabledContainerColor = Line),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-        ) {
-            if (loading) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(16.dp),
-                    strokeWidth = 2.dp,
-                    color = Dark,
-                )
-            } else {
-                Icon(Icons.Outlined.Refresh, contentDescription = "Refresh live rates", tint = Color.White, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(5.dp))
-                Text("Refresh", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
-            }
-        }
-    }
-}
-
-@Composable
 private fun RateTableHeader() {
     Row(
         Modifier
@@ -2729,7 +2827,7 @@ private fun RateTableHeader() {
 }
 
 @Composable
-private fun RateRowCard(label: String, unit: String, buy: String, sell: String) {
+private fun RateRowCard(label: String, unit: String, buy: String, sell: String, buyMovement: Int, sellMovement: Int) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
@@ -2752,15 +2850,20 @@ private fun RateRowCard(label: String, unit: String, buy: String, sell: String) 
                     Text(unit, color = Muted, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
                 }
             }
-            RateBox("BUY", buy, BuyGreen, Modifier.weight(1f))
-            RateBox("SELL", sell, SellRed, Modifier.weight(1f))
+            RateBox(buy, BuyGreen, buyMovement, Modifier.weight(1f))
+            RateBox(sell, SellRed, sellMovement, Modifier.weight(1f))
         }
     }
     Spacer(Modifier.height(9.dp))
 }
 
 @Composable
-private fun RateBox(label: String, value: String, color: Color, modifier: Modifier) {
+private fun RateBox(value: String, color: Color, movement: Int, modifier: Modifier) {
+    val movementColor = when {
+        movement > 0 -> BuyGreen
+        movement < 0 -> SellRed
+        else -> color
+    }
     Box(
         modifier = modifier
             .heightIn(min = 68.dp)
@@ -2769,25 +2872,20 @@ private fun RateBox(label: String, value: String, color: Color, modifier: Modifi
             .padding(horizontal = 6.dp, vertical = 9.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(
-                modifier = Modifier
-                    .background(Color.White.copy(alpha = 0.9f), RoundedCornerShape(8.dp))
-                    .border(1.dp, color.copy(alpha = 0.18f), RoundedCornerShape(8.dp))
-                    .padding(horizontal = 7.dp, vertical = 2.dp),
-            ) {
-                Text(label, color = color.copy(alpha = 0.78f), fontSize = 9.sp, fontWeight = FontWeight.Bold)
-            }
-            Spacer(Modifier.height(7.dp))
-            Text(
-                if (value.isBlank()) "-" else "Rs $value",
-                color = color,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.ExtraBold,
-                textAlign = TextAlign.Center,
-                lineHeight = 19.sp,
-            )
-        }
+        Text(
+            if (value.isBlank()) "-" else "Rs $value",
+            color = movementColor,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.ExtraBold,
+            textAlign = TextAlign.Center,
+            lineHeight = 19.sp,
+            modifier = Modifier
+                .background(
+                    if (movement == 0) Color.Transparent else movementColor.copy(alpha = 0.2f),
+                    RoundedCornerShape(6.dp),
+                )
+                .padding(horizontal = if (movement == 0) 0.dp else 5.dp, vertical = if (movement == 0) 0.dp else 2.dp),
+        )
     }
 }
 
@@ -2862,6 +2960,12 @@ private fun LoadingBox() {
 }
 
 private fun String.onlyDigits(): String = filter { it.isDigit() }
+
+private fun compareRateValues(current: String, previous: String?): Int {
+    val currentValue = current.replace(",", "").toDoubleOrNull() ?: return 0
+    val previousValue = previous?.replace(",", "")?.toDoubleOrNull() ?: return 0
+    return currentValue.compareTo(previousValue)
+}
 
 private fun String.toIndianMobileDigits(): String {
     val digits = onlyDigits()
