@@ -669,3 +669,85 @@ class ProductImage(models.Model):
     def __str__(self):
         return f"{self.product.title} Image"
 
+
+class BookingSettings(models.Model):
+    """Admin controls for live-rate Buy/Sell bookings (single row)."""
+
+    is_enabled = models.BooleanField(default=True, help_text="Turn bookings on or off in the apps and website.")
+    allow_buy = models.BooleanField(default=True, help_text="Customers can book to buy.")
+    allow_sell = models.BooleanField(default=True, help_text="Customers can book to sell.")
+    rate_lock_seconds = models.PositiveIntegerField(
+        default=120,
+        help_text="How long the rate shown to the customer stays valid before they must refresh.",
+    )
+    min_gold_grams = models.DecimalField(max_digits=10, decimal_places=3, default=1)
+    max_gold_grams = models.DecimalField(max_digits=10, decimal_places=3, default=1000)
+    min_silver_grams = models.DecimalField(max_digits=12, decimal_places=3, default=100)
+    max_silver_grams = models.DecimalField(max_digits=12, decimal_places=3, default=100000)
+    max_amount_per_day = models.DecimalField(
+        max_digits=14,
+        decimal_places=2,
+        default=0,
+        help_text="Maximum total booking value per customer per day. 0 means no limit.",
+    )
+    closed_message = models.CharField(
+        max_length=200,
+        default="Bookings are closed right now. Please try again during market hours.",
+    )
+
+    class Meta:
+        verbose_name = "Booking Settings"
+        verbose_name_plural = "Booking Settings"
+
+    def __str__(self):
+        return "Booking Settings"
+
+    @classmethod
+    def load(cls):
+        settings, _ = cls.objects.get_or_create(pk=1)
+        return settings
+
+
+class RateBooking(models.Model):
+    SIDE_BUY = "buy"
+    SIDE_SELL = "sell"
+    SIDE_CHOICES = (
+        (SIDE_BUY, "Customer buys"),
+        (SIDE_SELL, "Customer sells"),
+    )
+
+    STATUS_PENDING = "pending"
+    STATUS_CONFIRMED = "confirmed"
+    STATUS_REJECTED = "rejected"
+    STATUS_CANCELLED = "cancelled"
+    STATUS_CHOICES = (
+        (STATUS_PENDING, "Pending"),
+        (STATUS_CONFIRMED, "Confirmed"),
+        (STATUS_REJECTED, "Rejected"),
+        (STATUS_CANCELLED, "Cancelled"),
+    )
+
+    user = models.ForeignKey("auth.User", on_delete=models.CASCADE, related_name="rate_bookings")
+    side = models.CharField(max_length=4, choices=SIDE_CHOICES)
+    rate_key = models.CharField(max_length=50)
+    rate_label = models.CharField(max_length=100)
+    metal = models.CharField(max_length=20)
+    unit = models.CharField(max_length=20, help_text="Unit the rate is quoted in, e.g. 10 GM or 1 KG.")
+    unit_grams = models.DecimalField(max_digits=10, decimal_places=3)
+    quantity_grams = models.DecimalField(max_digits=12, decimal_places=3)
+    rate = models.DecimalField(max_digits=14, decimal_places=2, help_text="Locked rate per unit.")
+    amount = models.DecimalField(max_digits=16, decimal_places=2)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default=STATUS_PENDING)
+    customer_note = models.TextField(blank=True)
+    admin_note = models.TextField(blank=True)
+    rate_quoted_at = models.DateTimeField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    reviewed_at = models.DateTimeField(blank=True, null=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "Rate Booking"
+        verbose_name_plural = "Rate Bookings"
+
+    def __str__(self):
+        return f"#{self.pk} {self.get_side_display()} {self.rate_label} {self.quantity_grams} g"

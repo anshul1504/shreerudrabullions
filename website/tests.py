@@ -361,7 +361,10 @@ class WebsiteSmokeTests(TestCase):
         self.assertEqual(response.status_code, 201)
         self.assertEqual(AppSignupRequest.objects.count(), 1)
         signup = AppSignupRequest.objects.get()
-        self.assertEqual(signup.status, AppSignupRequest.STATUS_PENDING)
+        # Signup no longer waits for admin approval: the account is active right away.
+        self.assertEqual(signup.status, AppSignupRequest.STATUS_APPROVED)
+        self.assertTrue(User.objects.get(username="9876543210").is_active)
+        self.assertTrue(response.json()["access"])
         self.assertEqual(signup.email, "mobile@example.com")
         self.assertEqual(signup.fcm_token, "test-fcm-token")
         self.assertNotEqual(signup.password_hash, "StrongPass123!")

@@ -3,6 +3,7 @@ from django.contrib.auth.password_validation import validate_password
 from django.contrib.auth.hashers import make_password
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.utils import timezone
 from rest_framework import serializers, status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
@@ -60,9 +61,7 @@ class SignupRequestSerializer(serializers.Serializer):
         if len(mobile) != 10 or mobile[0] not in "6789":
             raise serializers.ValidationError("Enter a valid 10 digit Indian mobile number.")
         if User.objects.filter(username=mobile).exists():
-            raise serializers.ValidationError("This mobile number is already approved. Please login.")
-        if AppSignupRequest.objects.filter(mobile=mobile, status=AppSignupRequest.STATUS_PENDING).exists():
-            raise serializers.ValidationError("A signup request for this mobile number is already pending.")
+            raise serializers.ValidationError("An account with this mobile number already exists. Please login.")
         return mobile
 
     def validate(self, attrs):
@@ -82,19 +81,36 @@ class AppSignupRequestView(APIView):
         serializer = SignupRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
-        signup = AppSignupRequest.objects.create(
-            name=data["name"],
-            mobile=data["mobile"],
+        password_hash = make_password(data["password"])
+        # Accounts are active immediately; the signup record is kept so admin can see who joined.
+        user = User.objects.create(
+            username=data["mobile"],
+            first_name=data["name"],
             email=data.get("email", ""),
-            fcm_token=data.get("fcm_token", ""),
-            password_hash=make_password(data["password"]),
-            message=data.get("message", ""),
+            password=password_hash,
+            is_active=True,
         )
+        signup, _ = AppSignupRequest.objects.update_or_create(
+            mobile=data["mobile"],
+            defaults={
+                "name": data["name"],
+                "email": data.get("email", ""),
+                "fcm_token": data.get("fcm_token", ""),
+                "password_hash": password_hash,
+                "message": data.get("message", ""),
+                "status": AppSignupRequest.STATUS_APPROVED,
+                "reviewed_at": timezone.now(),
+            },
+        )
+        refresh = RefreshToken.for_user(user)
         return Response(
             {
                 "id": signup.id,
                 "status": signup.status,
-                "message": "Your request has been submitted successfully. Our team will review your details and get back to you within 24-48 hours.",
+                "message": "Your account has been created. You can now sign in with your mobile number and password.",
+                "access": str(refresh.access_token),
+                "refresh": str(refresh),
+                "user": {"id": user.id, "name": user.first_name, "mobile": user.username},
             },
             status=status.HTTP_201_CREATED,
         )
@@ -200,7 +216,7 @@ class ForgotPasswordView(APIView):
 
 
 class AppHomeAPIView(APIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [AllowAny]
 
     def get(self, request):
         site = WebsiteSettings.objects.first()
@@ -266,7 +282,7 @@ class AppHomeAPIView(APIView):
 
 
 class AppAboutAPIView(APIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [AllowAny]
 
     def get(self, request):
         about = AboutPage.objects.prefetch_related("testimonials", "brands").first()
@@ -402,7 +418,7 @@ class DeleteAccountView(APIView):
 
 
 class LiveRatesAPIView(APIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [AllowAny]
 
     def get(self, request):
         site = WebsiteSettings.objects.first()
@@ -421,7 +437,7 @@ class LiveRatesAPIView(APIView):
 
 
 class ProductListAPIView(APIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [AllowAny]
 
     def get(self, request):
         products = Product.objects.filter(is_active=True).select_related("category", "subcategory").order_by("-created_at", "-id")
@@ -447,7 +463,7 @@ class ProductListAPIView(APIView):
 
 
 class ProductDetailAPIView(APIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [AllowAny]
 
     def get(self, request, slug):
         try:
@@ -480,7 +496,7 @@ class ProductDetailAPIView(APIView):
 
 
 class CategoryListAPIView(APIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [AllowAny]
 
     def get(self, request):
         categories = ProductCategory.objects.filter(is_active=True).order_by("position")
@@ -501,7 +517,11 @@ class CategoryListAPIView(APIView):
 
 
 class ContactAPIView(APIView):
-    permission_classes = [IsAuthenticated]
+    def get_permissions(self):
+        # Contact details are public; sending an enquiry needs an account.
+        if self.request.method == "GET":
+            return [AllowAny()]
+        return [IsAuthenticated()]
 
     def get(self, request):
         site = WebsiteSettings.objects.first()

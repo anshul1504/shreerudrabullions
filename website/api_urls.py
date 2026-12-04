@@ -1,7 +1,7 @@
 from django.urls import path
 from rest_framework_simplejwt.views import TokenRefreshView
 
-from . import api_views
+from . import api_views, booking_api
 
 app_name = "website_api"
 
@@ -22,4 +22,8 @@ urlpatterns = [
     path("products/<slug:slug>/", api_views.ProductDetailAPIView.as_view(), name="product_detail"),
     path("contact/", api_views.ContactAPIView.as_view(), name="contact"),
     path("privacy-policy/", api_views.PrivacyPolicyAPIView.as_view(), name="privacy_policy"),
+    path("bookings/", booking_api.BookingListCreateAPIView.as_view(), name="bookings"),
+    path("bookings/settings/", booking_api.BookingSettingsAPIView.as_view(), name="booking_settings"),
+    path("bookings/quote/", booking_api.BookingQuoteAPIView.as_view(), name="booking_quote"),
+    path("bookings/<int:pk>/cancel/", booking_api.BookingCancelAPIView.as_view(), name="booking_cancel"),
 ]

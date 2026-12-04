@@ -59,3 +59,25 @@ def send_account_approved_notification(fcm_token):
     except Exception:
         logger.exception("Failed to send account approval push notification.")
         return False
+
+
+def send_push_notification(fcm_token, title, body, data=None):
+    """Send a simple push to one device. Returns False when push is unavailable."""
+    if not fcm_token:
+        return False
+    try:
+        app = _get_firebase_app()
+        if not app:
+            logger.warning("Firebase credentials are not configured; push was skipped.")
+            return False
+        message = messaging.Message(
+            token=fcm_token,
+            notification=messaging.Notification(title=title, body=body),
+            data={key: str(value) for key, value in (data or {}).items()},
+            apns=messaging.APNSConfig(payload=messaging.APNSPayload(aps=messaging.Aps(sound="default"))),
+        )
+        messaging.send(message, app=app)
+        return True
+    except Exception:
+        logger.exception("Failed to send push notification.")
+        return False

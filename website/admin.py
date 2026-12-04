@@ -14,10 +14,13 @@ from .models import (
     ContactEnquiry,
     AppSignupRequest,
     AppProfileUpdateRequest,
+    BookingSettings,
+    RateBooking,
     StoreLocation,
     HomeSlider,
 )
-from .push_notifications import send_account_approved_notification
+from .booking_api import format_grams
+from .push_notifications import send_account_approved_notification, send_push_notification
 
 # ============================================================
 # WEBSITE SETTINGS (SINGLE INSTANCE)
@@ -522,9 +525,89 @@ class ProductAdmin(admin.ModelAdmin):
     inlines = [ProductImageInline]
 
 
+# ============================================================
+# LIVE-RATE BOOKINGS
+# ============================================================
+
+@admin.register(BookingSettings)
+class BookingSettingsAdmin(admin.ModelAdmin):
+    fieldsets = (
+        ("Bookings", {"fields": ("is_enabled", "allow_buy", "allow_sell", "rate_lock_seconds", "closed_message")}),
+        ("Quantity limits (grams)", {"fields": (("min_gold_grams", "max_gold_grams"), ("min_silver_grams", "max_silver_grams"))}),
+        ("Daily limit", {"fields": ("max_amount_per_day",)}),
+    )
+
+    def has_add_permission(self, request):
+        return not BookingSettings.objects.exists()
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
 
+def _notify_booking(booking):
+    signup = AppSignupRequest.objects.filter(mobile=booking.user.username).first()
+    if not signup or not signup.fcm_token:
+        return
+    action = "Buy" if booking.side == RateBooking.SIDE_BUY else "Sell"
+    if booking.status == RateBooking.STATUS_CONFIRMED:
+        title = "Booking confirmed"
+        body = f"Your {action} booking for {format_grams(booking.quantity_grams)} g {booking.rate_label} is confirmed."
+    else:
+        title = "Booking not confirmed"
+        body = f"Your {action} booking for {booking.rate_label} could not be confirmed."
+        if booking.admin_note:
+            body += f" {booking.admin_note}"
+    send_push_notification(signup.fcm_token, title, body, {"type": "booking_status", "booking_id": booking.id})
 
 
+@admin.register(RateBooking)
+class RateBookingAdmin(admin.ModelAdmin):
+    list_display = ("id", "customer", "side", "rate_label", "quantity_grams", "rate", "amount", "status", "created_at")
+    list_filter = ("status", "side", "metal", "created_at")
+    search_fields = ("user__username", "user__first_name", "rate_label")
+    readonly_fields = (
+        "user", "side", "rate_key", "rate_label", "metal", "unit", "unit_grams", "quantity_grams",
+        "rate", "amount", "customer_note", "rate_quoted_at", "created_at", "reviewed_at",
+    )
+    actions = ("confirm_bookings", "reject_bookings")
+    fieldsets = (
+        ("Customer", {"fields": ("user", "customer_note")}),
+        ("Booking", {"fields": ("side", "rate_label", "rate_key", "metal", "unit", "unit_grams", "quantity_grams", "rate", "amount", "rate_quoted_at")}),
+        ("Review", {"fields": ("status", "admin_note", "created_at", "reviewed_at")}),
+    )
 
+    def has_add_permission(self, request):
+        return False
 
+    @admin.display(description="Customer", ordering="user__username")
+    def customer(self, obj):
+        return f"{obj.user.first_name or obj.user.username} ({obj.user.username})"
+
+    def _set_status(self, request, queryset, new_status):
+        count = 0
+        for booking in queryset.filter(status=RateBooking.STATUS_PENDING):
+            booking.status = new_status
+            booking.reviewed_at = timezone.now()
+            booking.save(update_fields=["status", "reviewed_at"])
+            _notify_booking(booking)
+            count += 1
+        return count
+
+    @admin.action(description="Confirm selected pending bookings")
+    def confirm_bookings(self, request, queryset):
+        count = self._set_status(request, queryset, RateBooking.STATUS_CONFIRMED)
+        self.message_user(request, f"{count} booking(s) confirmed.")
+
+    @admin.action(description="Reject selected pending bookings")
+    def reject_bookings(self, request, queryset):
+        count = self._set_status(request, queryset, RateBooking.STATUS_REJECTED)
+        self.message_user(request, f"{count} booking(s) rejected.")
+
+    def save_model(self, request, obj, form, change):
+        previous = RateBooking.objects.filter(pk=obj.pk).values_list("status", flat=True).first() if change else None
+        if previous == RateBooking.STATUS_PENDING and obj.status in (RateBooking.STATUS_CONFIRMED, RateBooking.STATUS_REJECTED):
+            obj.reviewed_at = timezone.now()
+            super().save_model(request, obj, form, change)
+            _notify_booking(obj)
+            return
+        super().save_model(request, obj, form, change)
