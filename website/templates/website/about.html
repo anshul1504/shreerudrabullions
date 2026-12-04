@@ -7,112 +7,166 @@
 {% if header %}
     {% include 'website/partials/page_header.html' with title=header.title subtitle=header.subtitle bg=header.background_image.url crumb="About Us" %}
 {% elif about %}
-    {% include 'website/partials/page_header.html' with title=about.header_title subtitle=about.header_subtitle bg=about.header_background.url crumb="About Us" %}
+    {% include 'website/partials/page_header.html' with title="About Us" subtitle=about.header_subtitle bg=about.header_background.url %}
 {% else %}
     {% include 'website/partials/page_header.html' with title="About Us" %}
 {% endif %}
 {% endblock %}
 
 {% block content %}
-{% if about %}
-<!-- Who we are -->
-<div class="about-us sr-home-about">
+{% url 'website:contact' as contact_url %}
+
+<!-- Intro -->
+<section class="sr-about-intro">
     <div class="container">
-        <div class="row align-items-center">
+        <div class="row align-items-center g-5">
             <div class="col-lg-6">
-                <div class="sr-about-image wow fadeInUp">
-                    <figure class="image-anime">
-                        {% if about.who_image_front %}<img src="{{ about.who_image_front.url }}" alt="{{ about.who_title }}">{% else %}<img src="{% static 'website/cignet/images/mission-vision-item-image-1.jpg' %}" alt="">{% endif %}
+                <div class="sr-collage wow fadeInUp">
+                    <figure class="sr-collage-main image-anime">
+                        {% if about and about.who_image_front %}<img src="{{ about.who_image_front.url }}" alt="{{ about.who_title }}">{% else %}<img src="{% static 'website/cignet/images/mission-vision-item-image-1.jpg' %}" alt="">{% endif %}
                     </figure>
+                    <figure class="sr-collage-small image-anime">
+                        {% if about and about.header_background %}<img src="{{ about.header_background.url }}" alt="">{% else %}<img src="{% static 'website/cignet/images/mission-vision-item-image-2.jpg' %}" alt="">{% endif %}
+                    </figure>
+                    <div class="sr-collage-badge">
+                        <i class="fa-solid fa-certificate"></i>
+                        <div><strong>BIS</strong><span>Hallmark assured</span></div>
+                    </div>
                 </div>
             </div>
             <div class="col-lg-6">
                 <div class="section-title">
-                    <span class="section-sub-title wow fadeInUp">{{ about.who_subtitle|default:"Who We Are" }}</span>
-                    <h2 class="text-anime-style-3" data-cursor="-opaque">{{ about.who_title|default:"Shree Rudra Bullion & Jewels" }}</h2>
-                    <div class="wow fadeInUp sr-rich" data-wow-delay="0.2s">{{ about.who_description|safe }}</div>
+                    <span class="section-sub-title wow fadeInUp">{% if about and about.who_subtitle %}{{ about.who_subtitle }}{% else %}Who We Are{% endif %}</span>
+                    <h2 class="text-anime-style-3" data-cursor="-opaque">{% if about and about.who_title %}{{ about.who_title }}{% else %}Shree Rudra Bullion &amp; Jewels{% endif %}</h2>
                 </div>
-                {% if about.who_button_text and about.who_button_url %}
-                <a href="{{ about.who_button_url }}" class="btn-default btn-gold wow fadeInUp" data-wow-delay="0.3s">{{ about.who_button_text }}</a>
-                {% endif %}
+                <div class="sr-about-copy wow fadeInUp" data-wow-delay="0.2s">
+                    {% if about and about.who_description %}{{ about.who_description|safe|linebreaks }}{% else %}<p>Shree Rudra Bullion &amp; Jewels is a trusted gold and silver desk in Jhabua, offering live market rates, quick bookings and hallmark jewellery.</p>{% endif %}
+                </div>
+                <div class="sr-about-facts wow fadeInUp" data-wow-delay="0.3s">
+                    <div><i class="fa-solid fa-bolt"></i><strong>Live</strong><span>Rates every 3 seconds</span></div>
+                    <div><i class="fa-solid fa-gem"></i><strong>999</strong><span>Pure gold &amp; silver</span></div>
+                    <div><i class="fa-solid fa-shield-halved"></i><strong>100%</strong><span>Transparent pricing</span></div>
+                </div>
+                <div class="sr-about-cta wow fadeInUp" data-wow-delay="0.4s">
+                    <a href="{% url 'website:bullion_rates' %}" class="btn-default btn-gold">View Live Rates</a>
+                    <a href="{{ contact_url }}" class="btn-default">Contact Us</a>
+                </div>
             </div>
         </div>
     </div>
-</div>
+</section>
 
-<!-- Mission and vision -->
-<div class="about-us sr-mv">
+<!-- Mission & vision -->
+<section class="sr-mv-section dark-section">
     <div class="container">
         <div class="row section-row">
-            <div class="col-xl-12">
+            <div class="col-12">
                 <div class="section-title section-title-center">
                     <span class="section-sub-title wow fadeInUp">Our Story</span>
                     <h2 class="text-anime-style-3" data-cursor="-opaque">Built On Purity And Trust</h2>
                 </div>
             </div>
         </div>
-        <div class="row">
-            <div class="col-xl-12">
-                <div class="mission-vision-item-list">
-                    <div class="mission-vision-item wow fadeInUp">
-                        <div class="mission-vision-item-image">
-                            <figure>
-                                {% if about.who_image_back %}<img src="{{ about.who_image_back.url }}" alt="">{% else %}<img src="{% static 'website/cignet/images/mission-vision-item-image-1.jpg' %}" alt="">{% endif %}
-                            </figure>
-                        </div>
-                        <div class="mission-vision-item-content">
-                            <h3>{{ about.mission_title|default:"Our Mission" }}</h3>
-                            <div>{{ about.mission_text|safe }}</div>
-                        </div>
-                    </div>
-                    <div class="mission-vision-item wow fadeInUp" data-wow-delay="0.2s">
-                        <div class="mission-vision-item-image">
-                            <figure>
-                                {% if about.header_background %}<img src="{{ about.header_background.url }}" alt="">{% else %}<img src="{% static 'website/cignet/images/mission-vision-item-image-2.jpg' %}" alt="">{% endif %}
-                            </figure>
-                        </div>
-                        <div class="mission-vision-item-content">
-                            <h3>{{ about.vision_title|default:"Our Vision" }}</h3>
-                            <div>{{ about.vision_text|safe }}</div>
-                        </div>
-                    </div>
+        <div class="row g-4">
+            <div class="col-lg-6">
+                <div class="sr-mv-card wow fadeInUp">
+                    <span class="sr-mv-icon"><i class="fa-solid fa-bullseye"></i></span>
+                    <h3>{% if about %}{{ about.mission_title|default:"Our Mission" }}{% else %}Our Mission{% endif %}</h3>
+                    <div class="sr-mv-text">{% if about and about.mission_text %}{{ about.mission_text|safe|linebreaks }}{% else %}<p>To deliver trusted, transparent and premium bullion services with complete commitment to purity.</p>{% endif %}</div>
+                </div>
+            </div>
+            <div class="col-lg-6">
+                <div class="sr-mv-card wow fadeInUp" data-wow-delay="0.2s">
+                    <span class="sr-mv-icon"><i class="fa-regular fa-eye"></i></span>
+                    <h3>{% if about %}{{ about.vision_title|default:"Our Vision" }}{% else %}Our Vision{% endif %}</h3>
+                    <div class="sr-mv-text">{% if about and about.vision_text %}{{ about.vision_text|safe|linebreaks }}{% else %}<p>To be the most respected bullion brand for excellence and authenticity.</p>{% endif %}</div>
                 </div>
             </div>
         </div>
     </div>
-</div>
-{% endif %}
+</section>
 
-<!-- Promise -->
-<div class="our-promise">
+<!-- What we offer -->
+<section class="sr-offer-section">
     <div class="container">
-        <div class="row section-row">
-            <div class="col-xl-12">
-                <div class="section-title section-title-center">
-                    <span class="section-sub-title wow fadeInUp">Why customers choose us</span>
-                    <h2 class="text-anime-style-3" data-cursor="-opaque">The Promise Of Purity</h2>
+        <div class="row section-row align-items-end">
+            <div class="col-lg-7">
+                <div class="section-title">
+                    <span class="section-sub-title wow fadeInUp">What We Offer</span>
+                    <h2 class="text-anime-style-3" data-cursor="-opaque">Everything Gold &amp; Silver, Under One Roof</h2>
                 </div>
             </div>
+            <div class="col-lg-5">
+                <p class="wow fadeInUp">From live bullion bookings to hallmark jewellery, our desk handles every deal personally.</p>
+            </div>
         </div>
-        <div class="promise-item-list">
-            <div class="promise-item wow fadeInUp">
-                <div class="icon-box"><img src="{% static 'website/cignet/images/icon-promise-item-1.svg' %}" alt=""></div>
-                <div class="promise-item-content"><h3>Fair Live-Rate Pricing</h3></div>
+        <div class="sr-offer-grid">
+            <a href="{% url 'website:bullion_rates' %}" class="sr-offer-card wow fadeInUp">
+                <span class="sr-offer-icon"><i class="fa-solid fa-chart-line"></i></span>
+                <h3>Live Bullion Rates</h3>
+                <p>Gold and silver rates updated from the market every few seconds.</p>
+                <span class="sr-offer-link">View rates <i class="fa-solid fa-arrow-right"></i></span>
+            </a>
+            <a href="{% url 'website:bullion_rates' %}" class="sr-offer-card wow fadeInUp" data-wow-delay="0.1s">
+                <span class="sr-offer-icon"><i class="fa-solid fa-lock"></i></span>
+                <h3>Instant Rate Booking</h3>
+                <p>Lock the live rate for Buy or Sell in one tap. Our desk confirms it.</p>
+                <span class="sr-offer-link">Book now <i class="fa-solid fa-arrow-right"></i></span>
+            </a>
+            <a href="{% url 'website:category_list' %}" class="sr-offer-card wow fadeInUp" data-wow-delay="0.2s">
+                <span class="sr-offer-icon"><i class="fa-solid fa-ring"></i></span>
+                <h3>Hallmark Jewellery</h3>
+                <p>BIS hallmarked designs with clear purity, weight and making charges.</p>
+                <span class="sr-offer-link">Shop now <i class="fa-solid fa-arrow-right"></i></span>
+            </a>
+            <a href="{{ contact_url }}" class="sr-offer-card wow fadeInUp" data-wow-delay="0.3s">
+                <span class="sr-offer-icon"><i class="fa-solid fa-boxes-stacked"></i></span>
+                <h3>Bulk &amp; Dealer Orders</h3>
+                <p>Special pricing and quick dispatch for jewellers and bulk buyers.</p>
+                <span class="sr-offer-link">Get a quote <i class="fa-solid fa-arrow-right"></i></span>
+            </a>
+        </div>
+    </div>
+</section>
+
+<!-- Why choose us -->
+<section class="sr-why-section">
+    <div class="container">
+        <div class="row align-items-center g-5">
+            <div class="col-lg-5">
+                <div class="section-title">
+                    <span class="section-sub-title wow fadeInUp">Why Choose Us</span>
+                    <h2 class="text-anime-style-3" data-cursor="-opaque">The Promise Of Purity</h2>
+                    <p class="wow fadeInUp" data-wow-delay="0.2s">Every gram we deal in is backed by honest pricing, certified purity and a team you can call any time.</p>
+                </div>
             </div>
-            <div class="promise-item wow fadeInUp" data-wow-delay="0.2s">
-                <div class="icon-box"><img src="{% static 'website/cignet/images/icon-promise-item-2.svg' %}" alt=""></div>
-                <div class="promise-item-content"><h3>Absolute Transparency</h3></div>
-            </div>
-            <div class="promise-item wow fadeInUp" data-wow-delay="0.4s">
-                <div class="icon-box"><img src="{% static 'website/cignet/images/icon-promise-item-3.svg' %}" alt=""></div>
-                <div class="promise-item-content"><h3>Certified Hallmark Purity</h3></div>
-            </div>
-            <div class="promise-item wow fadeInUp" data-wow-delay="0.6s">
-                <div class="icon-box"><img src="{% static 'website/cignet/images/icon-promise-item-4.svg' %}" alt=""></div>
-                <div class="promise-item-content"><h3>Safe &amp; Secure Dealing</h3></div>
+            <div class="col-lg-7">
+                <ul class="sr-why-list">
+                    <li class="wow fadeInUp"><i class="fa-solid fa-scale-balanced"></i><div><h3>Fair live-rate pricing</h3><p>Prices follow the market, with no hidden charges.</p></div></li>
+                    <li class="wow fadeInUp" data-wow-delay="0.1s"><i class="fa-solid fa-magnifying-glass-dollar"></i><div><h3>Absolute transparency</h3><p>Buy and sell rates shown side by side, always.</p></div></li>
+                    <li class="wow fadeInUp" data-wow-delay="0.2s"><i class="fa-solid fa-award"></i><div><h3>Certified hallmark purity</h3><p>BIS hallmarked gold with purity on every piece.</p></div></li>
+                    <li class="wow fadeInUp" data-wow-delay="0.3s"><i class="fa-solid fa-handshake"></i><div><h3>Safe and personal dealing</h3><p>Every booking and order is confirmed by our desk.</p></div></li>
+                </ul>
             </div>
         </div>
     </div>
-</div>
+</section>
 
+<!-- Visit / CTA -->
+<section class="sr-visit-section">
+    <div class="container">
+        <div class="sr-visit-card wow fadeInUp">
+            <div class="sr-visit-copy">
+                <span class="section-sub-title">Visit Our Store</span>
+                <h2>Come See Us In Jhabua</h2>
+                {% if site and site.address %}<p><i class="fa-solid fa-location-dot"></i> {{ site.address }}</p>{% endif %}
+                {% if site and site.weekday_time %}<p><i class="fa-regular fa-clock"></i> {{ site.weekday_label }}: {{ site.weekday_time }}{% if site.sunday_time %} &middot; {{ site.sunday_label }}: {{ site.sunday_time }}{% endif %}</p>{% endif %}
+            </div>
+            <div class="sr-visit-actions">
+                {% if site and site.phone %}<a href="tel:{{ site.phone }}" class="btn-default btn-gold"><i class="fa-solid fa-phone"></i> Call {{ site.phone }}</a>{% endif %}
+                <a href="{{ contact_url }}" class="btn-default btn-highlighted">Get Directions</a>
+            </div>
+        </div>
+    </div>
+</section>
 {% endblock %}
