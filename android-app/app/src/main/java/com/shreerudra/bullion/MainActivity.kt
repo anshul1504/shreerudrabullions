@@ -11,18 +11,20 @@ import com.google.firebase.messaging.FirebaseMessaging
 import com.shreerudra.bullion.data.AppNotifier
 import com.shreerudra.bullion.data.ApprovalStatusWorker
 import com.shreerudra.bullion.data.SessionStore
-import com.shreerudra.bullion.ui.ShreeRudraApp
+import com.shreerudra.bullion.data.CartStore
+import com.shreerudra.bullion.ui.shop.ShopApp
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         SessionStore.init(applicationContext)
+        CartStore.init(applicationContext)
         AppNotifier.init(applicationContext)
         requestNotificationPermission()
         refreshFcmToken()
         ApprovalStatusWorker.schedule(applicationContext)
         setContent {
-            ShreeRudraApp()
+            ShopApp()
         }
     }
 

@@ -23,6 +23,10 @@ object SessionStore {
     val authorization: String
         get() = "Bearer $accessToken"
 
+    /** Authorization header for endpoints that also work for guests; null when signed out. */
+    val authHeader: String?
+        get() = if (accessToken.isBlank()) null else authorization
+
     val isLoggedIn: Boolean
         get() = accessToken.isNotBlank()
 

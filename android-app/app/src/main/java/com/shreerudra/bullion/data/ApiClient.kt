@@ -81,10 +81,13 @@ object ApiClient {
         .writeTimeout(10, TimeUnit.SECONDS)
         .build()
 
-    val service: ApiService = Retrofit.Builder()
+    private val retrofit: Retrofit = Retrofit.Builder()
         .baseUrl(BuildConfig.API_BASE_URL)
         .client(client)
         .addConverterFactory(GsonConverterFactory.create())
         .build()
-        .create(ApiService::class.java)
+
+    val service: ApiService = retrofit.create(ApiService::class.java)
+
+    val shop: ShopApiService = retrofit.create(ShopApiService::class.java)
 }
