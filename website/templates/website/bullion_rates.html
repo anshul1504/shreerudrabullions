@@ -53,7 +53,7 @@
                     <span>Gold live base</span>
                     <strong data-live-base="gold_999">
                         {% for row in rate_rows %}
-                            {% if row.key == "gold_999" %}Rs {{ row.base|default:"-" }}{% endif %}
+                            {% if row.key == "gold_999" %}{{ row.base|default:"-" }}{% endif %}
                         {% endfor %}
                     </strong>
                     <small>Per 10 GM</small>
@@ -62,7 +62,7 @@
                     <span>Silver live base</span>
                     <strong data-live-base="silver_peti_tukda">
                         {% for row in rate_rows %}
-                            {% if row.key == "silver_peti_tukda" %}Rs {{ row.base|default:"-" }}{% endif %}
+                            {% if row.key == "silver_peti_tukda" %}{{ row.base|default:"-" }}{% endif %}
                         {% endfor %}
                     </strong>
                     <small>Per 1 KG</small>
@@ -88,11 +88,11 @@
                     <div class="unit-box" data-rate-field="unit">{{ row.unit }}</div>
                     <div class="side-box buy-box">
                         <span class="side-label">Buy</span>
-                        <div class="side-value" data-rate-field="buy">{% if row.buy %}Rs {{ row.buy }}{% else %}-{% endif %}</div>
+                        <div class="side-value" data-rate-field="buy">{% if row.buy %}{{ row.buy }}{% else %}-{% endif %}</div>
                     </div>
                     <div class="side-box sell-box">
                         <span class="side-label">Sell</span>
-                        <div class="side-value" data-rate-field="sell">{% if row.sell %}Rs {{ row.sell }}{% else %}-{% endif %}</div>
+                        <div class="side-value" data-rate-field="sell">{% if row.sell %}{{ row.sell }}{% else %}-{% endif %}</div>
                     </div>
                 </div>
                 {% empty %}
@@ -134,14 +134,14 @@
                 <div class="f-item">
                     <span><i class="icon-arrow-up rate-card-icon" aria-hidden="true"></i>Gold Future Live Rate</span>
                     <strong data-live-base="gold_rtgs">
-                        {% if market_base_rates.gold_rtgs %}Rs {{ market_base_rates.gold_rtgs }}{% else %}-{% endif %}
+                        {% if market_base_rates.gold_rtgs %}{{ market_base_rates.gold_rtgs }}{% else %}-{% endif %}
                     </strong>
                     <small>Per 10 GM</small>
                 </div>
                 <div class="f-item">
                     <span><i class="icon-arrow-up rate-card-icon" aria-hidden="true"></i>Silver Future Live Rate</span>
                     <strong data-live-base="silver_rtgs">
-                        {% if market_base_rates.silver_rtgs %}Rs {{ market_base_rates.silver_rtgs }}{% else %}-{% endif %}
+                        {% if market_base_rates.silver_rtgs %}{{ market_base_rates.silver_rtgs }}{% else %}-{% endif %}
                     </strong>
                     <small>Per 1 KG</small>
                 </div>
@@ -181,11 +181,11 @@
                     </div>
                     <div class="side-box dealer-box">
                         <span class="side-label">Buy</span>
-                        <div class="side-value" data-rate-field="buy">{% if row.buy %}Rs {{ row.buy }}{% else %}-{% endif %}</div>
+                        <div class="side-value" data-rate-field="buy">{% if row.buy %}{{ row.buy }}{% else %}-{% endif %}</div>
                     </div>
                     <div class="side-box dealer-box">
                         <span class="side-label">Sell</span>
-                        <div class="side-value" data-rate-field="sell">{% if row.sell %}Rs {{ row.sell }}{% else %}-{% endif %}</div>
+                        <div class="side-value" data-rate-field="sell">{% if row.sell %}{{ row.sell }}{% else %}-{% endif %}</div>
                     </div>
                 </div>
                 {% empty %}
@@ -220,7 +220,7 @@
         if (!value) {
             return "-";
         }
-        return rupeeFields.has(field) ? "Rs " + value : value;
+        return value;
     }
 
     function updateRows(selector, rows) {
@@ -302,7 +302,7 @@
                 Object.keys(data.market_base_rates || {}).forEach(function (key) {
                     var base = document.querySelector('[data-live-base="' + key + '"]');
                     if (base) {
-                        base.textContent = data.market_base_rates[key] ? "Rs " + data.market_base_rates[key] : "-";
+                        base.textContent = data.market_base_rates[key] || "-";
                     }
                 });
             })

@@ -39,8 +39,14 @@ def shop_menu(request):
 
 
 def rate_ticker(request):
+    from .views import get_bullion_rate_rows
+
+    # Render the ticker immediately; the browser loads live values separately.
+    rows, source, updated = get_bullion_rate_rows(
+        WebsiteSettings.objects.first(), {"market_open": False, "source": "", "updated": ""}
+    )
     return {
-        "rate_ticker_rows": [],
-        "rate_ticker_source": "",
-        "rate_ticker_updated": "",
+        "rate_ticker_rows": rows,
+        "rate_ticker_source": source,
+        "rate_ticker_updated": updated,
     }

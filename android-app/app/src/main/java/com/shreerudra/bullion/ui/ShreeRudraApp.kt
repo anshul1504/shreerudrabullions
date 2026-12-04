@@ -765,10 +765,6 @@ private fun DashboardScreen(onLogout: () -> Unit) {
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 14.dp, vertical = 10.dp),
             ) {
-                if (tab == "rates") {
-                    DashboardHeader(tab)
-                    Spacer(Modifier.height(12.dp))
-                }
                 when (tab) {
                     "home" -> HomeScreen(
                         onViewProducts = {
@@ -842,21 +838,7 @@ private fun QuickContactActions(modifier: Modifier = Modifier, onCall: () -> Uni
 }
 
 @Composable
-private fun DashboardHeader(activeTab: String) {
-    val title = when (activeTab) {
-        "home" -> "Welcome"
-        "products" -> "Products"
-        "about" -> "About Us"
-        "profile" -> "My Account"
-        else -> "Live Rates"
-    }
-    val subtitle = when (activeTab) {
-        "home" -> "Hello, ${SessionStore.userName.ifBlank { "Customer" }}"
-        "products" -> "Explore our active website catalogue"
-        "about" -> "Trusted bullion service and support"
-        "profile" -> "Manage your account and enquiries"
-        else -> "Current bullion buy and sell rates"
-    }
+private fun LiveRatesHeader(loading: Boolean, onRefresh: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -875,19 +857,20 @@ private fun DashboardHeader(activeTab: String) {
                 .background(Surface, CircleShape),
         )
         Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(title, color = TextDark, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
-            if (activeTab != "rates") {
-                Text(subtitle, color = Muted, fontSize = 14.sp, lineHeight = 20.sp)
-            }
-        }
-        if (activeTab != "rates") {
-            Box(
-                modifier = Modifier
-                    .background(Gold.copy(alpha = 0.12f), RoundedCornerShape(18.dp))
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
-            ) {
-                Text("Member", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        Text("Live Rates", color = TextDark, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+        Button(
+            onClick = onRefresh,
+            enabled = !loading,
+            shape = RoundedCornerShape(14.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Dark, disabledContainerColor = Dark.copy(alpha = 0.75f)),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+        ) {
+            if (loading) {
+                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = Color.White)
+            } else {
+                Icon(Icons.Outlined.Refresh, contentDescription = "Refresh live rates", modifier = Modifier.size(17.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Refresh", fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
             }
         }
     }
@@ -1248,26 +1231,28 @@ private fun AboutScreen() {
 
 @Composable
 private fun AboutHero(about: AboutInfo) {
+    // At least 220dp tall, and taller when the admin's subtitle needs more lines.
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .height(220.dp),
+            .heightIn(min = 220.dp),
         shape = RoundedCornerShape(28.dp),
         colors = CardDefaults.cardColors(containerColor = Dark),
     ) {
-        Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxWidth().heightIn(min = 220.dp)) {
             if (about.header_background.isNotBlank()) {
                 AsyncImage(
                     model = about.header_background,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.matchParentSize(),
                 )
-                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.46f)))
+                Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.46f)))
             }
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .fillMaxWidth()
+                    .heightIn(min = 220.dp)
                     .padding(22.dp),
                 verticalArrangement = Arrangement.Bottom,
             ) {
@@ -1441,6 +1426,11 @@ private fun LiveRatesScreen(onAuthExpired: () -> Unit) {
         }
     }
 
+    LiveRatesHeader(
+        loading = loading,
+        onRefresh = { scope.launch { refreshRates(showLoader = true) } },
+    )
+    Spacer(Modifier.height(12.dp))
     if (error.isNotBlank() && data == null) {
         ErrorCard(error)
         return
@@ -1450,27 +1440,6 @@ private fun LiveRatesScreen(onAuthExpired: () -> Unit) {
         return
     }
     data?.let { rates ->
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.End,
-        ) {
-            Button(
-                onClick = { scope.launch { refreshRates(showLoader = true) } },
-                enabled = !loading,
-                shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Dark),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-            ) {
-                if (loading) {
-                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = Color.White)
-                } else {
-                    Icon(Icons.Outlined.Refresh, contentDescription = "Refresh live rates", modifier = Modifier.size(17.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Refresh", fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
-                }
-            }
-        }
-        Spacer(Modifier.height(8.dp))
         if (error.isNotBlank()) {
             MessageText(error)
         }
@@ -1489,73 +1458,12 @@ private fun LiveRatesScreen(onAuthExpired: () -> Unit) {
             EmptyCard("Live rates are currently unavailable. Please check back shortly.")
         }
         Spacer(Modifier.height(12.dp))
-        LiveMarketRatesBox(rates)
-        Spacer(Modifier.height(8.dp))
         Text(
             "Rates are indicative and may change without notice. Please confirm final dealing rates with the bullion desk before placing an order.",
             color = Muted,
             fontSize = 11.sp,
             lineHeight = 16.sp,
         )
-    }
-}
-
-@Composable
-private fun LiveMarketRatesBox(rates: LiveRatesResponse) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = Dark),
-    ) {
-        Column(Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(42.dp)
-                        .background(Gold.copy(alpha = 0.16f), CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(Icons.AutoMirrored.Outlined.ShowChart, contentDescription = null, tint = Gold, modifier = Modifier.size(22.dp))
-                }
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("Market Futures", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
-                }
-                Box(
-                    modifier = Modifier
-                        .background(BuyGreen.copy(alpha = 0.16f), RoundedCornerShape(14.dp))
-                        .border(1.dp, BuyGreen.copy(alpha = 0.36f), RoundedCornerShape(14.dp))
-                        .padding(horizontal = 9.dp, vertical = 5.dp),
-                ) {
-                    Text(if (rates.market_open) "OPEN" else "CLOSED", color = BuyGreen, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
-                }
-            }
-            Spacer(Modifier.height(14.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                MiniMetric("Gold Future", rates.market_base_rates.gold_rtgs, "Per 10 GM", Modifier.weight(1f), "Rs ")
-                MiniMetric("Silver Future", rates.market_base_rates.silver_rtgs, "Per 1 KG", Modifier.weight(1f), "Rs ")
-            }
-            Spacer(Modifier.height(10.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                MiniMetric("USD/INR", rates.market_summary.usd_inr, "Spot", Modifier.weight(1f))
-                MiniMetric("Gold USD", rates.market_summary.gold_usd, "International", Modifier.weight(1f), "$ ")
-                MiniMetric("Silver USD", rates.market_summary.silver_usd, "International", Modifier.weight(1f), "$ ")
-            }
-        }
-    }
-}
-
-@Composable
-private fun MiniMetric(title: String, value: String, subtitle: String, modifier: Modifier, prefix: String = "") {
-    Column(
-        modifier = modifier
-            .background(Color.White.copy(alpha = 0.09f), RoundedCornerShape(18.dp))
-            .border(1.dp, Color.White.copy(alpha = 0.06f), RoundedCornerShape(18.dp))
-            .padding(13.dp),
-    ) {
-        Text(title, color = Color.White.copy(alpha = 0.64f), fontSize = 11.sp)
-        Text(if (value.isBlank()) "-" else "$prefix$value", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-        Text(subtitle, color = Gold, fontSize = 10.sp)
     }
 }
 
@@ -2859,32 +2767,27 @@ private fun RateRowCard(label: String, unit: String, buy: String, sell: String, 
 
 @Composable
 private fun RateBox(value: String, color: Color, movement: Int, modifier: Modifier) {
-    val movementColor = when {
-        movement > 0 -> BuyGreen
-        movement < 0 -> SellRed
-        else -> color
-    }
+    val moved = movement != 0 && value.isNotBlank()
+    // Rate went up: green, went down: red. Only the number is highlighted; the box keeps its colour.
+    val highlight = if (movement > 0) Color(0xFF0B8F4D) else Color(0xFFD62828)
     Box(
         modifier = modifier
             .heightIn(min = 68.dp)
             .background(color.copy(alpha = 0.11f), RoundedCornerShape(14.dp))
             .border(1.dp, color.copy(alpha = 0.22f), RoundedCornerShape(14.dp))
-            .padding(horizontal = 6.dp, vertical = 9.dp),
+            .padding(horizontal = 4.dp, vertical = 9.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            if (value.isBlank()) "-" else "Rs $value",
-            color = movementColor,
+            if (value.isBlank()) "-" else value,
+            color = if (moved) highlight else color,
             fontSize = 16.sp,
             fontWeight = FontWeight.ExtraBold,
             textAlign = TextAlign.Center,
             lineHeight = 19.sp,
             modifier = Modifier
-                .background(
-                    if (movement == 0) Color.Transparent else movementColor.copy(alpha = 0.2f),
-                    RoundedCornerShape(6.dp),
-                )
-                .padding(horizontal = if (movement == 0) 0.dp else 5.dp, vertical = if (movement == 0) 0.dp else 2.dp),
+                .background(if (moved) highlight.copy(alpha = 0.16f) else Color.Transparent, RoundedCornerShape(8.dp))
+                .padding(horizontal = 6.dp, vertical = 3.dp),
         )
     }
 }

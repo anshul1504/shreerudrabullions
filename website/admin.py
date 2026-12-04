@@ -129,6 +129,12 @@ class LiveRateSettingsAdmin(admin.ModelAdmin):
                         "silver_kacchi_50_90_is_active",
                     ),
                 }),
+            ) + tuple(
+                (f"{label}: Buy / Sell Visibility", {
+                    "description": "Select Buy only, Sell only, both, or neither. Hidden rates are blank on the website and Android API. Use Visible Rate Rows above to hide the whole product.",
+                    "fields": ((f"{key}_buy_is_visible", f"{key}_sell_is_visible"),),
+                })
+                for key, label in self.LiveRateSettingsForm.PRODUCT_LABELS.items()
             )
         rate_key = request.GET.get("rate", "")
         label = self.LiveRateSettingsForm.PRODUCT_LABELS.get(rate_key)

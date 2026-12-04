@@ -1,4 +1,4 @@
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.contrib.staticfiles.testing import StaticLiveServerTestCase
 from django.contrib.auth.models import User
 from django.contrib.auth.hashers import make_password
@@ -42,6 +42,9 @@ class WebsiteSmokeTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         fetch_rates.assert_not_called()
+        self.assertContains(response, 'data-header-rate-row="gold_rtgs"')
+        self.assertContains(response, 'data-header-rate-row="silver_rtgs"')
+        self.assertContains(response, "refreshHeaderTicker();")
 
     def test_live_rates_page_fetches_market_rates_once(self):
         market = {
@@ -107,8 +110,8 @@ class WebsiteSmokeTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertNotContains(response, "SILVER RTGS</div>")
-        self.assertContains(response, "Rs 1,55,932")
-        self.assertContains(response, "Rs 2,67,064")
+        self.assertContains(response, "1,55,932")
+        self.assertContains(response, "2,67,064")
 
     def test_live_rates_market_closed_shows_dash_for_buy_sell(self):
         market = {
@@ -174,6 +177,65 @@ class WebsiteSmokeTests(TestCase):
         row = next(row for row in payload["rate_rows"] if row["key"] == "silver_kacchi_50_90")
         self.assertEqual(row["sell"], "2,010")
 
+    def test_all_rate_visibility_modes_on_website_and_mobile_api(self):
+        from website.admin import LiveRateSettingsAdmin
+        from website.api_views import LiveRatesAPIView
+        from rest_framework.test import APIRequestFactory, force_authenticate
+
+        keys = LiveRateSettingsAdmin.LiveRateSettingsForm.PRODUCT_LABELS
+        market = {
+            "gold_10gm": 1000, "gold_10gm_bid": 990, "gold_10gm_ask": 1010,
+            "silver_1kg": 2000, "silver_1kg_bid": 1990, "silver_1kg_ask": 2010,
+            "source": "Test", "updated": "Now", "market_open": True,
+        }
+        for buy_visible, sell_visible in ((True, True), (True, False), (False, True), (False, False)):
+            with self.subTest(buy=buy_visible, sell=sell_visible):
+                updates = {}
+                for key in keys:
+                    updates[f"{key}_buy_is_visible"] = buy_visible
+                    updates[f"{key}_sell_is_visible"] = sell_visible
+                WebsiteSettings.objects.filter(pk=1).update(**updates)
+                with patch("website.views._fetch_market_bullion_rates", return_value=market):
+                    payload = self.client.get(reverse("website:bullion_rates_data")).json()
+                request = APIRequestFactory().get("/api/v1/live-rates/")
+                force_authenticate(request, user=User(username="visibility-test"))
+                with patch("website.api_views._fetch_market_bullion_rates", return_value=market):
+                    mobile = LiveRatesAPIView.as_view()(request)
+                self.assertEqual(mobile.status_code, 200)
+                for rows in (payload["rate_rows"], payload["our_rate_rows"], mobile.data["rows"]):
+                    self.assertEqual({row["key"] for row in rows}, set(keys))
+                    for row in rows:
+                        self.assertEqual(bool(row["buy"]), buy_visible)
+                        self.assertEqual(bool(row["sell"]), sell_visible)
+
+    def test_admin_visibility_page_saves_independent_buy_sell_options(self):
+        from website.admin import LiveRateSettingsAdmin
+
+        user = User.objects.create_superuser("visibility-admin", "admin@example.com", "TestPass123!")
+        self.client.force_login(user)
+        url = reverse("admin:website_liveratesettings_change", args=(1,)) + "?section=visibility"
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        form = response.context["adminform"].form
+        site = WebsiteSettings.objects.get(pk=1)
+        data = {name: "on" for name in form.fields if getattr(site, name)}
+        keys = list(LiveRateSettingsAdmin.LiveRateSettingsForm.PRODUCT_LABELS)
+        for key, (buy, sell) in zip(keys, ((True, True), (True, False), (False, True), (False, False))):
+            for side, visible in (("buy", buy), ("sell", sell)):
+                name = f"{key}_{side}_is_visible"
+                self.assertContains(response, f'name="{name}"')
+                if visible:
+                    data[name] = "on"
+                else:
+                    data.pop(name, None)
+        response = self.client.post(url, {**data, "_save": "Save"})
+        self.assertEqual(response.status_code, 302)
+        site.refresh_from_db()
+        for key, (buy, sell) in zip(keys, ((True, True), (True, False), (False, True), (False, False))):
+            self.assertEqual(getattr(site, f"{key}_buy_is_visible"), buy)
+            self.assertEqual(getattr(site, f"{key}_sell_is_visible"), sell)
+
+    @override_settings(BULLION_GOLDRATES_CLOUD_API_KEY="test-cloud-key")
     def test_goldrates_cloud_current_symbols_are_parsed(self):
         payload = {
             "status": "success",

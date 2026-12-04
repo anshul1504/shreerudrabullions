@@ -41,6 +41,7 @@ def _absolute_image_url(request, image):
 class SignupRequestSerializer(serializers.Serializer):
     name = serializers.CharField(max_length=100)
     mobile = serializers.CharField(max_length=20)
+    email = serializers.EmailField(required=False, allow_blank=True)
     password = serializers.CharField(min_length=6, max_length=128, write_only=True)
     confirm_password = serializers.CharField(min_length=6, max_length=128, write_only=True)
     message = serializers.CharField(required=False, allow_blank=True)
@@ -84,6 +85,7 @@ class AppSignupRequestView(APIView):
         signup = AppSignupRequest.objects.create(
             name=data["name"],
             mobile=data["mobile"],
+            email=data.get("email", ""),
             fcm_token=data.get("fcm_token", ""),
             password_hash=make_password(data["password"]),
             message=data.get("message", ""),

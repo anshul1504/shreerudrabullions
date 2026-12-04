@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
-    <title>{% if site %}{{ site.site_name }}{% else %}Shree Rudra Bullion{% endif %}</title>
+    <title>{% block title %}{% if site %}{{ site.site_name }}{% else %}Shree Rudra Bullion{% endif %}{% endblock %}</title>
     <meta name="keywords" content="{% if site %}{{ site.meta_keywords }}{% endif %}">
     <meta name="description" content="{% if site %}{{ site.meta_description }}{% endif %}">
     <meta name="author" content="p-themes">
@@ -38,25 +38,25 @@
                 {% for item in rate_ticker_rows %}
                     <span class="rate-ticker-item" data-header-rate-row="{{ item.key }}">
                         <strong>{{ item.label }}</strong>
-                        <span data-header-rate-field="buy">{% if item.buy %}Rs {{ item.buy }}{% else %}-{% endif %}</span>
+                        <span data-header-rate-field="buy">{% if item.buy %}{{ item.buy }}{% else %}-{% endif %}</span>
                     </span>
                 {% endfor %}
                 {% for item in rate_ticker_rows %}
                     <span class="rate-ticker-item" data-header-rate-row="{{ item.key }}">
                         <strong>{{ item.label }}</strong>
-                        <span data-header-rate-field="buy">{% if item.buy %}Rs {{ item.buy }}{% else %}-{% endif %}</span>
+                        <span data-header-rate-field="buy">{% if item.buy %}{{ item.buy }}{% else %}-{% endif %}</span>
                     </span>
                 {% endfor %}
                 {% for item in rate_ticker_rows %}
                     <span class="rate-ticker-item" data-header-rate-row="{{ item.key }}">
                         <strong>{{ item.label }}</strong>
-                        <span data-header-rate-field="buy">{% if item.buy %}Rs {{ item.buy }}{% else %}-{% endif %}</span>
+                        <span data-header-rate-field="buy">{% if item.buy %}{{ item.buy }}{% else %}-{% endif %}</span>
                     </span>
                 {% endfor %}
                 {% for item in rate_ticker_rows %}
                     <span class="rate-ticker-item" data-header-rate-row="{{ item.key }}">
                         <strong>{{ item.label }}</strong>
-                        <span data-header-rate-field="buy">{% if item.buy %}Rs {{ item.buy }}{% else %}-{% endif %}</span>
+                        <span data-header-rate-field="buy">{% if item.buy %}{{ item.buy }}{% else %}-{% endif %}</span>
                     </span>
                 {% endfor %}
             {% endfor %}
@@ -434,14 +434,13 @@ $(document).ready(function () {
 });
 </script>
 
-{% if request.resolver_match.url_name == 'bullion_rates' or request.resolver_match.url_name == 'bullion_rates_home' %}
 <script>
 (function () {
     var dataUrl = "{% url 'website:bullion_rates_data' %}";
     var refreshDelay = 3000;
 
     function rateText(value) {
-        return value ? "Rs " + value : "-";
+        return value ? value : "-";
     }
 
     function updateHeaderTicker(rows) {
@@ -472,10 +471,10 @@ $(document).ready(function () {
             .catch(function () {});
     }
 
+    refreshHeaderTicker();
     window.setInterval(refreshHeaderTicker, refreshDelay);
 })();
 </script>
-{% endif %}
 
     <script
         defer

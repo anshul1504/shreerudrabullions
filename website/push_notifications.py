@@ -51,6 +51,8 @@ def send_account_approved_notification(fcm_token):
             data={
                 "type": "account_approved",
             },
+            # Play the default sound on iOS; Android ignores this block.
+            apns=messaging.APNSConfig(payload=messaging.APNSPayload(aps=messaging.Aps(sound="default"))),
         )
         messaging.send(message, app=app)
         return True
