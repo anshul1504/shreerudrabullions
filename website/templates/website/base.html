@@ -90,7 +90,7 @@
                                 {% with u=request.resolver_match.url_name %}
                                 <ul class="navbar-nav" id="menu">
                                     <li class="nav-item{% if u == 'home' %} active{% endif %}"><a class="nav-link" href="{% url 'website:home' %}">Home</a></li>
-                                    <li class="nav-item{% if u == 'bullion_rates' or u == 'bullion_rates_home' %} active{% endif %}"><a class="nav-link" href="{% url 'website:bullion_rates' %}">Live Rates</a></li>
+                                    <li class="nav-item{% if u == 'bullion_rates' %} active{% endif %}"><a class="nav-link" href="{% url 'website:bullion_rates' %}">Live Rates</a></li>
                                     <li class="nav-item submenu{% if u == 'category_list' or u == 'category' or u == 'product_detail' or u == 'shop' %} active{% endif %}">
                                         <a class="nav-link" href="{% url 'website:category_list' %}">Shop</a>
                                         <ul>

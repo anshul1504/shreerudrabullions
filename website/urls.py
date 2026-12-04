@@ -1,11 +1,12 @@
+from django.views.generic import RedirectView
 from django.urls import path
 from . import views
 
 app_name = "website"
 
 urlpatterns = [
-    path("", views.bullion_rates, name="bullion_rates_home"),
-    path("home/", views.home, name="home"),
+    path("", views.home, name="home"),
+    path("home/", RedirectView.as_view(url="/", permanent=True)),
     path("bullion-rates/", views.bullion_rates, name="bullion_rates"),
     path("bullion-rates/data/", views.bullion_rates_data, name="bullion_rates_data"),
     path("faq/", views.faq_page, name="faq"),
