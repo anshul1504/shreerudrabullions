@@ -636,6 +636,11 @@ class Product(models.Model):
     )
 
     is_in_stock = models.BooleanField(default=True)
+    stock_quantity = models.PositiveIntegerField(
+        blank=True,
+        null=True,
+        help_text="Pieces available to order online. Leave empty for no limit.",
+    )
     metal_type = models.CharField(max_length=20, choices=METAL_CHOICES, default="gold")
     purity = models.CharField(max_length=30, blank=True, help_text="e.g. 22K, 24K, 999")
     making_charges = models.DecimalField(max_digits=10, decimal_places=2, blank=True, null=True)
@@ -751,3 +756,192 @@ class RateBooking(models.Model):
 
     def __str__(self):
         return f"#{self.pk} {self.get_side_display()} {self.rate_label} {self.quantity_grams} g"
+
+
+class ShopSettings(models.Model):
+    """Admin controls for the online shop (single row)."""
+
+    is_enabled = models.BooleanField(default=True, help_text="Turn online ordering on or off in the apps and website.")
+    cod_enabled = models.BooleanField("Cash on delivery", default=True)
+    pay_at_store_enabled = models.BooleanField("Pay at store (pickup)", default=True)
+    online_payment_enabled = models.BooleanField(
+        "Online payment (Razorpay)",
+        default=True,
+        help_text="Works only when Razorpay keys are set on the server.",
+    )
+    delivery_enabled = models.BooleanField(default=True)
+    pickup_enabled = models.BooleanField("Store pickup", default=True)
+    gst_percent = models.DecimalField(max_digits=5, decimal_places=2, default=3, help_text="GST added to the product total.")
+    shipping_fee = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    free_shipping_above = models.DecimalField(
+        max_digits=12, decimal_places=2, default=0, help_text="Orders at or above this amount ship free. 0 means always charge."
+    )
+    max_cod_amount = models.DecimalField(
+        max_digits=12, decimal_places=2, default=50000, help_text="Cash on delivery is hidden above this order total. 0 means no limit."
+    )
+    closed_message = models.CharField(max_length=200, default="Online orders are paused right now. Please contact the desk.")
+    order_note = models.CharField(
+        max_length=255,
+        blank=True,
+        default="Prices are confirmed by the desk at the current live rate before dispatch.",
+    )
+
+    class Meta:
+        verbose_name = "Shop Settings"
+        verbose_name_plural = "Shop Settings"
+
+    def __str__(self):
+        return "Shop Settings"
+
+    @classmethod
+    def load(cls):
+        obj, _ = cls.objects.get_or_create(id=1)
+        return obj
+
+
+class Coupon(models.Model):
+    TYPE_PERCENT = "percent"
+    TYPE_FLAT = "flat"
+    TYPE_CHOICES = ((TYPE_PERCENT, "Percent off"), (TYPE_FLAT, "Flat amount off"))
+
+    code = models.CharField(max_length=30, unique=True, help_text="Customers type this code. Not case-sensitive.")
+    discount_type = models.CharField(max_length=10, choices=TYPE_CHOICES, default=TYPE_PERCENT)
+    value = models.DecimalField(max_digits=10, decimal_places=2)
+    min_order_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    max_discount = models.DecimalField(max_digits=12, decimal_places=2, default=0, help_text="0 means no cap.")
+    valid_from = models.DateTimeField(blank=True, null=True)
+    valid_until = models.DateTimeField(blank=True, null=True)
+    usage_limit = models.PositiveIntegerField(default=0, help_text="Total uses allowed. 0 means unlimited.")
+    used_count = models.PositiveIntegerField(default=0, editable=False)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["code"]
+
+    def save(self, *args, **kwargs):
+        self.code = self.code.strip().upper()
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return self.code
+
+
+class CustomerAddress(models.Model):
+    user = models.ForeignKey("auth.User", on_delete=models.CASCADE, related_name="shop_addresses")
+    name = models.CharField(max_length=100)
+    phone = models.CharField(max_length=15)
+    line1 = models.CharField("Address line 1", max_length=200)
+    line2 = models.CharField("Address line 2", max_length=200, blank=True)
+    city = models.CharField(max_length=100)
+    state = models.CharField(max_length=100, default="Madhya Pradesh")
+    pincode = models.CharField(max_length=6)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name_plural = "Customer addresses"
+
+    def __str__(self):
+        return f"{self.name}, {self.city}"
+
+
+class Order(models.Model):
+    STATUS_PLACED = "placed"
+    STATUS_CONFIRMED = "confirmed"
+    STATUS_PACKED = "packed"
+    STATUS_SHIPPED = "shipped"
+    STATUS_READY = "ready"
+    STATUS_DELIVERED = "delivered"
+    STATUS_CANCELLED = "cancelled"
+    STATUS_CHOICES = (
+        (STATUS_PLACED, "Placed"),
+        (STATUS_CONFIRMED, "Confirmed"),
+        (STATUS_PACKED, "Packed"),
+        (STATUS_SHIPPED, "Shipped"),
+        (STATUS_READY, "Ready for pickup"),
+        (STATUS_DELIVERED, "Delivered"),
+        (STATUS_CANCELLED, "Cancelled"),
+    )
+
+    PAY_COD = "cod"
+    PAY_STORE = "store"
+    PAY_ONLINE = "online"
+    PAYMENT_METHOD_CHOICES = ((PAY_COD, "Cash on delivery"), (PAY_STORE, "Pay at store"), (PAY_ONLINE, "Online (Razorpay)"))
+
+    PAYMENT_PENDING = "pending"
+    PAYMENT_PAID = "paid"
+    PAYMENT_FAILED = "failed"
+    PAYMENT_REFUNDED = "refunded"
+    PAYMENT_STATUS_CHOICES = (
+        (PAYMENT_PENDING, "Pending"),
+        (PAYMENT_PAID, "Paid"),
+        (PAYMENT_FAILED, "Failed"),
+        (PAYMENT_REFUNDED, "Refunded"),
+    )
+
+    DELIVERY = "delivery"
+    PICKUP = "pickup"
+    FULFILMENT_CHOICES = ((DELIVERY, "Home delivery"), (PICKUP, "Store pickup"))
+
+    user = models.ForeignKey("auth.User", on_delete=models.PROTECT, related_name="shop_orders")
+    number = models.CharField(max_length=20, unique=True, editable=False)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default=STATUS_PLACED)
+    fulfilment = models.CharField(max_length=10, choices=FULFILMENT_CHOICES, default=DELIVERY)
+    payment_method = models.CharField(max_length=10, choices=PAYMENT_METHOD_CHOICES, default=PAY_COD)
+    payment_status = models.CharField(max_length=10, choices=PAYMENT_STATUS_CHOICES, default=PAYMENT_PENDING)
+
+    subtotal = models.DecimalField(max_digits=12, decimal_places=2)
+    discount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    coupon_code = models.CharField(max_length=30, blank=True)
+    gst_percent = models.DecimalField(max_digits=5, decimal_places=2, default=0)
+    gst_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    shipping_fee = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    total = models.DecimalField(max_digits=12, decimal_places=2)
+
+    name = models.CharField(max_length=100)
+    phone = models.CharField(max_length=15)
+    line1 = models.CharField("Address line 1", max_length=200, blank=True)
+    line2 = models.CharField("Address line 2", max_length=200, blank=True)
+    city = models.CharField(max_length=100, blank=True)
+    state = models.CharField(max_length=100, blank=True)
+    pincode = models.CharField(max_length=6, blank=True)
+
+    customer_note = models.TextField(blank=True)
+    admin_note = models.TextField(blank=True, help_text="Shown to the customer in their order.")
+    tracking_info = models.CharField(max_length=200, blank=True, help_text="Courier name and tracking number, if shipped.")
+
+    razorpay_order_id = models.CharField(max_length=60, blank=True)
+    razorpay_payment_id = models.CharField(max_length=60, blank=True)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return self.number or f"Order {self.pk}"
+
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        if not self.number:
+            self.number = f"SRB{self.created_at:%y%m}{self.pk:05d}"
+            super().save(update_fields=["number"])
+
+    @property
+    def address_text(self):
+        parts = [self.line1, self.line2, self.city, self.state, self.pincode]
+        return ", ".join(part for part in parts if part)
+
+
+class OrderItem(models.Model):
+    order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name="items")
+    product = models.ForeignKey(Product, on_delete=models.SET_NULL, null=True, blank=True, related_name="order_items")
+    title = models.CharField(max_length=200)
+    image = models.CharField(max_length=300, blank=True)
+    unit_price = models.DecimalField(max_digits=12, decimal_places=2)
+    quantity = models.PositiveIntegerField()
+    line_total = models.DecimalField(max_digits=12, decimal_places=2)
+
+    def __str__(self):
+        return f"{self.title} x {self.quantity}"

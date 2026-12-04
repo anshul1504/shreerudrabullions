@@ -519,7 +519,9 @@ class ProductImageInline(admin.TabularInline):
 
 @admin.register(Product)
 class ProductAdmin(admin.ModelAdmin):
-    list_display = ("title", "category", "subcategory", "metal_type", "purity", "price", "is_in_stock", "is_active")
+    list_display = ("title", "category", "subcategory", "metal_type", "purity", "price", "stock_quantity", "is_in_stock", "is_active")
+    list_editable = ("price", "stock_quantity", "is_in_stock")
+    search_fields = ("title", "slug")
     list_filter = ("category", "subcategory", "metal_type", "purity", "is_in_stock", "is_active")
     prepopulated_fields = {"slug": ("title",)}
     inlines = [ProductImageInline]
@@ -611,3 +613,158 @@ class RateBookingAdmin(admin.ModelAdmin):
             _notify_booking(obj)
             return
         super().save_model(request, obj, form, change)
+
+
+# ============================================================
+# ONLINE SHOP
+# ============================================================
+
+from .models import Coupon, CustomerAddress, Order, OrderItem, ShopSettings  # noqa: E402
+
+
+@admin.register(ShopSettings)
+class ShopSettingsAdmin(admin.ModelAdmin):
+    fieldsets = (
+        ("Shop", {"fields": ("is_enabled", "closed_message", "order_note")}),
+        ("Delivery", {"fields": ("delivery_enabled", "pickup_enabled", "shipping_fee", "free_shipping_above")}),
+        ("Payment", {"fields": ("cod_enabled", "max_cod_amount", "pay_at_store_enabled", "online_payment_enabled")}),
+        ("Tax", {"fields": ("gst_percent",)}),
+    )
+
+    def has_add_permission(self, request):
+        return not ShopSettings.objects.exists()
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(Coupon)
+class CouponAdmin(admin.ModelAdmin):
+    list_display = ("code", "discount_type", "value", "min_order_amount", "used_count", "usage_limit", "valid_until", "is_active")
+    list_filter = ("is_active", "discount_type")
+    search_fields = ("code",)
+    readonly_fields = ("used_count",)
+
+
+@admin.register(CustomerAddress)
+class CustomerAddressAdmin(admin.ModelAdmin):
+    list_display = ("name", "phone", "city", "pincode", "user")
+    search_fields = ("name", "phone", "user__username", "city", "pincode")
+
+
+ORDER_STATUS_MESSAGES = {
+    Order.STATUS_CONFIRMED: "Your order {number} is confirmed.",
+    Order.STATUS_PACKED: "Your order {number} is packed.",
+    Order.STATUS_SHIPPED: "Your order {number} has been shipped.",
+    Order.STATUS_READY: "Your order {number} is ready for pickup at the store.",
+    Order.STATUS_DELIVERED: "Your order {number} has been delivered. Thank you!",
+    Order.STATUS_CANCELLED: "Your order {number} has been cancelled.",
+}
+
+
+def _customer_token(user):
+    signup = AppSignupRequest.objects.filter(mobile=user.username).first()
+    return signup.fcm_token if signup and signup.fcm_token else ""
+
+
+def notify_order_status(order):
+    token = _customer_token(order.user)
+    message = ORDER_STATUS_MESSAGES.get(order.status)
+    if not token or not message:
+        return
+    body = message.format(number=order.number)
+    if order.status == Order.STATUS_SHIPPED and order.tracking_info:
+        body += f" {order.tracking_info}"
+    if order.admin_note:
+        body += f" {order.admin_note}"
+    send_push_notification(token, f"Order {order.get_status_display()}", body,
+                           {"type": "order_status", "order_id": order.id})
+
+
+def notify_order_placed(order):
+    token = _customer_token(order.user)
+    if token:
+        send_push_notification(token, "Order placed", f"We received your order {order.number}. We will confirm it shortly.",
+                               {"type": "order_status", "order_id": order.id})
+
+
+class OrderItemInline(admin.TabularInline):
+    model = OrderItem
+    extra = 0
+    can_delete = False
+    readonly_fields = ("product", "title", "unit_price", "quantity", "line_total")
+    fields = readonly_fields
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(Order)
+class OrderAdmin(admin.ModelAdmin):
+    list_display = ("number", "name", "phone", "total", "payment_method", "payment_status", "fulfilment", "status", "created_at")
+    list_filter = ("status", "payment_status", "payment_method", "fulfilment", "created_at")
+    search_fields = ("number", "name", "phone", "user__username")
+    date_hierarchy = "created_at"
+    inlines = [OrderItemInline]
+    readonly_fields = (
+        "number", "user", "fulfilment", "payment_method", "subtotal", "discount", "coupon_code", "gst_percent",
+        "gst_amount", "shipping_fee", "total", "customer_note", "razorpay_order_id", "razorpay_payment_id",
+        "created_at", "updated_at",
+    )
+    fieldsets = (
+        ("Order", {"fields": ("number", "user", "status", "fulfilment", "created_at", "updated_at")}),
+        ("Customer", {"fields": ("name", "phone", "line1", "line2", "city", "state", "pincode", "customer_note")}),
+        ("Amounts", {"fields": ("subtotal", "discount", "coupon_code", "gst_percent", "gst_amount", "shipping_fee", "total")}),
+        ("Payment", {"fields": ("payment_method", "payment_status", "razorpay_order_id", "razorpay_payment_id")}),
+        ("Updates for the customer", {"fields": ("tracking_info", "admin_note")}),
+    )
+    actions = ("mark_confirmed", "mark_packed", "mark_shipped", "mark_ready", "mark_delivered", "mark_paid")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    def save_model(self, request, obj, form, change):
+        previous = Order.objects.filter(pk=obj.pk).values_list("status", flat=True).first() if change else None
+        super().save_model(request, obj, form, change)
+        if previous and previous != obj.status:
+            if obj.status == Order.STATUS_CANCELLED:
+                from .shop_api import restore_stock
+                restore_stock(obj)
+            notify_order_status(obj)
+
+    def _move(self, request, queryset, new_status):
+        count = 0
+        for order in queryset.exclude(status__in=[Order.STATUS_CANCELLED, new_status]):
+            order.status = new_status
+            order.save(update_fields=["status", "updated_at"])
+            notify_order_status(order)
+            count += 1
+        self.message_user(request, f"{count} order(s) updated.")
+
+    @admin.action(description="Mark as Confirmed")
+    def mark_confirmed(self, request, queryset):
+        self._move(request, queryset, Order.STATUS_CONFIRMED)
+
+    @admin.action(description="Mark as Packed")
+    def mark_packed(self, request, queryset):
+        self._move(request, queryset, Order.STATUS_PACKED)
+
+    @admin.action(description="Mark as Shipped")
+    def mark_shipped(self, request, queryset):
+        self._move(request, queryset, Order.STATUS_SHIPPED)
+
+    @admin.action(description="Mark as Ready for pickup")
+    def mark_ready(self, request, queryset):
+        self._move(request, queryset, Order.STATUS_READY)
+
+    @admin.action(description="Mark as Delivered")
+    def mark_delivered(self, request, queryset):
+        self._move(request, queryset, Order.STATUS_DELIVERED)
+
+    @admin.action(description="Mark payment as Paid (cash/at store)")
+    def mark_paid(self, request, queryset):
+        count = queryset.exclude(payment_status=Order.PAYMENT_PAID).update(payment_status=Order.PAYMENT_PAID)
+        self.message_user(request, f"{count} order(s) marked paid.")

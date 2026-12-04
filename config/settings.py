@@ -214,3 +214,7 @@ BULLION_SILVER_DISPLAY_MULTIPLIER = 1
 BULLION_SPREAD_PCT = 0.5
 WHATSAPP_PHONE = os.getenv("WHATSAPP_PHONE", "919039491009")
 
+
+# Razorpay (online payments). Leave empty to hide online payment.
+RAZORPAY_KEY_ID = os.getenv("RAZORPAY_KEY_ID", "")
+RAZORPAY_KEY_SECRET = os.getenv("RAZORPAY_KEY_SECRET", "")
