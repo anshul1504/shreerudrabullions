@@ -24,7 +24,7 @@ from .models import (
 # =========================
 # HOME PAGE
 # =========================
-from .models import Product
+from .models import Product, ShopSettings
 
 def home(request):
     sliders = HomeSlider.objects.filter(is_active=True).order_by("position")
@@ -57,7 +57,8 @@ def home(request):
         # 🔥 IMPORTANT
         "all_categories": all_categories,      # carousel
         "categories": home_categories,          # tabs
-        "products": products,
+        "products": products.select_related("category").prefetch_related("images")[:12],
+        "shop": ShopSettings.load(),
     })
 
 # =========================
@@ -633,6 +634,18 @@ FAQS = [
     ("Can I cancel a booking?", "Yes, you can cancel a booking from My Bookings while it is still pending."),
     ("Is your jewellery hallmarked?", "Yes. Our gold jewellery is BIS hallmarked and the purity is shown on every product."),
 ]
+
+
+def cart_page(request):
+    return render(request, "website/cart.html")
+
+
+def checkout_page(request):
+    return render(request, "website/checkout.html")
+
+
+def order_page(request, pk):
+    return render(request, "website/order.html", {"order_id": pk})
 
 
 def faq_page(request):

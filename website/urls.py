@@ -13,6 +13,9 @@ urlpatterns = [
     path("about/", views.about, name="about"),
     path("contact/", views.contact, name="contact"),
     path("account/", views.account, name="account"),
+    path("cart/", views.cart_page, name="cart"),
+    path("checkout/", views.checkout_page, name="checkout"),
+    path("orders/<int:pk>/", views.order_page, name="order"),
     path("shop/", views.shop, name="shop"),
 
     # ✅ CATEGORY LIST (NO SLUG)

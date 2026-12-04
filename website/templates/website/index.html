@@ -90,81 +90,138 @@
     </div>
 </div>
 
-{% if all_categories %}
-<!-- Categories -->
-<div class="our-best-sellers">
+<!-- Collections -->
+<div class="sr-collections">
     <div class="container">
-        <div class="row section-row align-items-center">
-            <div class="col-xl-6">
+        <div class="row section-row align-items-end">
+            <div class="col-lg-8">
                 <div class="section-title">
-                    <span class="section-sub-title wow fadeInUp">Shop By Category</span>
+                    <span class="section-sub-title wow fadeInUp">Shop By Collection</span>
                     <h2 class="text-anime-style-3" data-cursor="-opaque">Bullion &amp; Jewellery Collections</h2>
                 </div>
             </div>
-            <div class="col-xl-6">
-                <div class="section-btn wow fadeInUp" data-wow-delay="0.4s">
+            <div class="col-lg-4">
+                <div class="section-btn wow fadeInUp">
                     <a href="{% url 'website:category_list' %}" class="btn-default">View All Products</a>
                 </div>
             </div>
         </div>
-        <div class="row">
-            <div class="col-xl-12">
-                <div class="top-selling-item-list">
-                    {% for cat in all_categories %}
-                    <div class="top-selling-item wow fadeInUp">
-                        <div class="top-selling-item-image">
-                            <a href="{% url 'website:category' cat.slug %}" data-cursor-text="View">
-                                <figure class="image-anime">
-                                    {% if cat.banner_image %}<img src="{{ cat.banner_image.url }}" alt="{{ cat.title }}" loading="lazy">{% else %}<img src="{% static 'website/cignet/images/top-selling-item-image-1.jpg' %}" alt="{{ cat.title }}" loading="lazy">{% endif %}
-                                </figure>
-                            </a>
-                        </div>
-                        <div class="top-selling-item-content">
-                            <h3><a href="{% url 'website:category' cat.slug %}">{{ cat.title }}</a></h3>
-                        </div>
-                    </div>
-                    {% endfor %}
+        <div class="sr-collection-grid">
+            <a href="{% url 'website:bullion_rates' %}" class="sr-collection-card sr-collection-wide wow fadeInUp">
+                {% if about and about.who_image_front %}<img src="{{ about.who_image_front.url }}" alt="Gold bullion" loading="lazy">{% else %}<img src="{% static 'website/cignet/images/hero-bg-image.jpg' %}" alt="" loading="lazy">{% endif %}
+                <div class="sr-collection-body">
+                    <span>Live rate booking</span>
+                    <h3>Gold Bullion</h3>
+                    <p>999 &amp; 995 gold at today's live rate</p>
+                    <i class="fa-solid fa-arrow-right"></i>
+                </div>
+            </a>
+            <a href="{% url 'website:bullion_rates' %}" class="sr-collection-card wow fadeInUp" data-wow-delay="0.1s">
+                {% if about and about.header_background %}<img src="{{ about.header_background.url }}" alt="Silver bullion" loading="lazy">{% else %}<img src="{% static 'website/cignet/images/page-header-bg-image.jpg' %}" alt="" loading="lazy">{% endif %}
+                <div class="sr-collection-body">
+                    <span>Live rate booking</span>
+                    <h3>Silver Bullion</h3>
+                    <p>Peti, chorsa &amp; kacchi silver</p>
+                    <i class="fa-solid fa-arrow-right"></i>
+                </div>
+            </a>
+            {% for cat in all_categories %}
+            <a href="{% url 'website:category' cat.slug %}" class="sr-collection-card wow fadeInUp" data-wow-delay="0.2s">
+                {% if cat.banner_image %}<img src="{{ cat.banner_image.url }}" alt="{{ cat.title }}" loading="lazy">{% else %}<img src="{% static 'website/cignet/images/top-selling-item-image-1.jpg' %}" alt="" loading="lazy">{% endif %}
+                <div class="sr-collection-body">
+                    <span>Shop now</span>
+                    <h3>{{ cat.title }}</h3>
+                    {% if cat.subtitle %}<p>{{ cat.subtitle }}</p>{% endif %}
+                    <i class="fa-solid fa-arrow-right"></i>
+                </div>
+            </a>
+            {% endfor %}
+            <a href="{% url 'website:contact' %}" class="sr-collection-card sr-collection-cta wow fadeInUp" data-wow-delay="0.3s">
+                <div class="sr-collection-body">
+                    <span>For jewellers &amp; traders</span>
+                    <h3>Bulk &amp; Dealer Orders</h3>
+                    <p>Special pricing and quick dispatch</p>
+                    <i class="fa-solid fa-arrow-right"></i>
+                </div>
+            </a>
+        </div>
+    </div>
+</div>
+
+<!-- Shop by metal -->
+<div class="sr-chips-section">
+    <div class="container">
+        <div class="sr-chips wow fadeInUp">
+            <span class="sr-chips-label">Quick shop:</span>
+            <a href="{% url 'website:category_list' %}?metal_type=gold"><i class="fa-solid fa-coins"></i> Gold</a>
+            <a href="{% url 'website:category_list' %}?metal_type=silver"><i class="fa-solid fa-coins"></i> Silver</a>
+            <a href="{% url 'website:category_list' %}?purity=24K">24K</a>
+            <a href="{% url 'website:category_list' %}?purity=22K">22K</a>
+            <a href="{% url 'website:category_list' %}?purity=18K">18K</a>
+            <a href="{% url 'website:category_list' %}?purity=999">999 Fine</a>
+            <a href="{% url 'website:category_list' %}?availability=in">In stock</a>
+            <a href="{% url 'website:category_list' %}?sort=price_low">Lowest price</a>
+        </div>
+    </div>
+</div>
+
+{% if products %}
+<!-- New arrivals -->
+<div class="sr-arrivals">
+    <div class="container">
+        <div class="row section-row align-items-end">
+            <div class="col-lg-8">
+                <div class="section-title">
+                    <span class="section-sub-title wow fadeInUp">New Arrivals</span>
+                    <h2 class="text-anime-style-3" data-cursor="-opaque">Explore Our Signature Pieces</h2>
                 </div>
             </div>
+            <div class="col-lg-4">
+                <div class="section-btn wow fadeInUp"><a href="{% url 'website:category_list' %}" class="btn-default">Shop All</a></div>
+            </div>
+        </div>
+        {% if categories|length > 0 %}
+        <div class="sr-filter-tabs wow fadeInUp" role="tablist">
+            <button type="button" class="active" data-filter="all">All</button>
+            {% for cat in all_categories %}<button type="button" data-filter="{{ cat.slug }}">{{ cat.title }}</button>{% endfor %}
+        </div>
+        {% endif %}
+        <div class="sr-product-grid">
+            {% for product in products|slice:":8" %}
+            <div class="sr-grid-cell" data-cat="{{ product.category.slug }}">
+                {% include 'website/partials/product_card.html' with product=product %}
+            </div>
+            {% endfor %}
         </div>
     </div>
 </div>
 {% endif %}
 
-{% if products %}
-<!-- Products -->
-<div class="our-products">
+<!-- Offer banners -->
+<div class="sr-offers">
     <div class="container">
-        <div class="row section-row">
-            <div class="col-xl-12">
-                <div class="section-title section-title-center">
-                    <span class="section-sub-title wow fadeInUp">Our Products</span>
-                    <h2 class="text-anime-style-3" data-cursor="-opaque">Explore Our Signature Pieces</h2>
+        <div class="sr-offer-banners">
+            <div class="sr-offer-banner sr-offer-dark wow fadeInUp">
+                <div>
+                    <span>Live rate booking</span>
+                    <h3>Gold &amp; Silver Bullion At Today's Rate</h3>
+                    <p>Lock the rate in one tap. No hidden charges.</p>
+                    <a href="{% url 'website:bullion_rates' %}" class="btn-default btn-gold">Book Now</a>
                 </div>
+                {% if about and about.who_image_front %}<img src="{{ about.who_image_front.url }}" alt="" loading="lazy">{% endif %}
             </div>
-        </div>
-        <div class="row">
-            <div class="col-lg-12">
-                <div class="product-slider">
-                    <div class="swiper">
-                        <div class="swiper-wrapper">
-                            {% for product in products|slice:":12" %}
-                            <div class="swiper-slide">
-                                {% include 'website/partials/product_card.html' with product=product %}
-                            </div>
-                            {% endfor %}
-                        </div>
-                    </div>
-                    <div class="product-slider-btn">
-                        <div class="product-slider-button-prev"></div>
-                        <div class="product-slider-button-next"></div>
-                    </div>
+            <div class="sr-offer-banner sr-offer-light wow fadeInUp" data-wow-delay="0.2s">
+                <div>
+                    <span>Hallmark jewellery</span>
+                    <h3>{% if shop.free_shipping_above and shop.free_shipping_above > 0 %}Free Shipping Above &#8377; {{ shop.free_shipping_above|floatformat:0 }}{% else %}Certified Purity, Honest Making{% endif %}</h3>
+                    <p>BIS hallmarked designs, delivered safely or ready for store pickup.</p>
+                    <a href="{% url 'website:category_list' %}" class="btn-default">Shop Jewellery</a>
                 </div>
+                {% with products.0 as p %}{% if p %}{% with p.images.first as img %}{% if img %}<img src="{{ img.image.url }}" alt="" loading="lazy">{% endif %}{% endwith %}{% endif %}{% endwith %}
             </div>
         </div>
     </div>
 </div>
-{% endif %}
 
 <!-- About -->
 <div class="about-us sr-home-about">
@@ -234,6 +291,28 @@
     </div>
 </div>
 
+<!-- App download -->
+<div class="sr-app-band">
+    <div class="container">
+        <div class="sr-app-card wow fadeInUp">
+            <div class="sr-app-copy">
+                <span class="section-sub-title">Shree Rudra Bullion App</span>
+                <h2>Live Rates &amp; Bookings In Your Pocket</h2>
+                <p>Get rate alerts, book at the live rate and track your orders on the go.</p>
+                <div class="sr-store-btns">
+                    <a href="https://play.google.com/store/apps/details?id=com.shreerudra.bullion" target="_blank" rel="noopener" class="sr-store-btn"><i class="fa-brands fa-google-play"></i><span><small>Get it on</small>Google Play</span></a>
+                    <a href="#" class="sr-store-btn" aria-disabled="true"><i class="fa-brands fa-apple"></i><span><small>Coming soon on</small>App Store</span></a>
+                </div>
+            </div>
+            <div class="sr-app-rates">
+                {% for row in rate_ticker_rows|slice:":3" %}
+                <div><span>{{ row.label }}</span><strong>{% if row.sell %}&#8377; {{ row.sell }}{% else %}-{% endif %}</strong></div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+
 <!-- FAQ -->
 <div class="our-faqs">
     <div class="container">
@@ -292,6 +371,15 @@
 {% endblock %}
 
 {% block extra_js %}
+<script>
+document.querySelectorAll("[data-filter]").forEach(function (tab) {
+    tab.addEventListener("click", function () {
+        var f = tab.getAttribute("data-filter");
+        document.querySelectorAll("[data-filter]").forEach(function (t) { t.classList.toggle("active", t === tab); });
+        document.querySelectorAll(".sr-grid-cell").forEach(function (c) { c.hidden = f !== "all" && c.getAttribute("data-cat") !== f; });
+    });
+});
+</script>
 <script>
 (function () {
     var dataUrl = "{% url 'website:bullion_rates_data' %}";

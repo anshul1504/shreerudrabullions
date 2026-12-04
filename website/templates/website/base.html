@@ -102,7 +102,7 @@
                                     </li>
                                     <li class="nav-item{% if u == 'about' %} active{% endif %}"><a class="nav-link" href="{% url 'website:about' %}">About Us</a></li>
                                     <li class="nav-item{% if u == 'contact' %} active{% endif %}"><a class="nav-link" href="{% url 'website:contact' %}">Contact Us</a></li>
-                                    <li class="nav-item sr-mobile-only"><a class="nav-link" href="{% url 'website:account' %}">My Bookings</a></li>
+                                    <li class="nav-item sr-mobile-only"><a class="nav-link" href="{% url 'website:account' %}">My Account</a></li>
                                 </ul>
                                 {% endwith %}
                             </div>
@@ -117,6 +117,7 @@
                                     </button>
                                 </li>
                                 <li><a href="{% url 'website:account' %}" data-account-link aria-label="My account"><img src="{% static 'website/cignet/images/icon-user-primary.svg' %}" alt=""></a></li>
+                                <li class="sr-cart-link"><a href="{% url 'website:cart' %}" aria-label="Cart"><img src="{% static 'website/cignet/images/icon-cart-primary.svg' %}" alt=""><span class="sr-cart-count" data-cart-count hidden>0</span></a></li>
                                 <li class="sr-header-cta"><a href="{% url 'website:bullion_rates' %}" class="btn-default">Book Now</a></li>
                             </ul>
                         </div>
@@ -187,7 +188,8 @@
                         <div class="footer-links">
                             <h2>Customer Support</h2>
                             <ul>
-                                <li><a href="{% url 'website:account' %}">My Bookings</a></li>
+                                <li><a href="{% url 'website:account' %}">My Orders &amp; Bookings</a></li>
+                                <li><a href="{% url 'website:cart' %}">My Cart</a></li>
                                 <li><a href="{% url 'website:contact' %}">Bulk Quote</a></li>
                                 {% if whatsapp_phone %}<li><a href="https://wa.me/{{ whatsapp_phone }}?text=Hello%2C%20I%20need%20support%20regarding%20your%20products." target="_blank" rel="noopener">WhatsApp Support</a></li>{% endif %}
                                 <li><a href="{% url 'website:privacy_policy' %}">Privacy Policy</a></li>
@@ -320,6 +322,7 @@
 })();
 </script>
 <script src="{% static 'website/sr-booking.js' %}?v=2026120401"></script>
+<script src="{% static 'website/sr-shop.js' %}?v=2026120401"></script>
 {% block extra_js %}{% endblock %}
 
 {% if not debug %}

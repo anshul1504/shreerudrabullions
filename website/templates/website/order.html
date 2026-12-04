@@ -1,0 +1,122 @@
+{% extends 'website/base.html' %}
+
+{% block title %}Order Details | Shree Rudra Bullion{% endblock %}
+
+{% block page_header %}
+{% url 'website:account' as account_url %}
+{% include 'website/partials/page_header.html' with title="Order Details" parent_title="My Account" parent_url=account_url crumb="Order" %}
+{% endblock %}
+
+{% block content %}
+<div class="sr-section sr-order-page" data-order-id="{{ order_id }}">
+    <div class="container">
+        <div class="sr-loading" data-od="loading">Loading your order...</div>
+        <div class="sr-empty" data-od="guest" hidden>
+            <i class="fa-regular fa-user"></i>
+            <h3>Login to see this order</h3>
+            <button type="button" class="btn-default btn-gold" data-auth-open="login">Login</button>
+        </div>
+        <div class="sr-error" data-od="error" hidden></div>
+        <div data-od="body" hidden></div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    var A = window.SRAuth;
+    var id = document.querySelector("[data-order-id]").getAttribute("data-order-id");
+    var el = function (n) { return document.querySelector('[data-od="' + n + '"]'); };
+    var placed = /placed=1/.test(window.location.search);
+    function esc(t) { var d = document.createElement("div"); d.textContent = t == null ? "" : String(t); return d.innerHTML; }
+
+    var STEPS = {
+        delivery: [["placed", "Placed"], ["confirmed", "Confirmed"], ["packed", "Packed"], ["shipped", "Shipped"], ["delivered", "Delivered"]],
+        pickup: [["placed", "Placed"], ["confirmed", "Confirmed"], ["packed", "Packed"], ["ready", "Ready for pickup"], ["delivered", "Collected"]]
+    };
+
+    function tracker(o) {
+        if (o.status === "cancelled") return '<div class="sr-cancelled"><i class="fa-solid fa-ban"></i> This order was cancelled.</div>';
+        var steps = STEPS[o.fulfilment] || STEPS.delivery;
+        var at = steps.map(function (s) { return s[0]; }).indexOf(o.status);
+        return '<ol class="sr-tracker">' + steps.map(function (s, i) {
+            return '<li class="' + (i < at ? "done" : i === at ? "current" : "") + '"><span>' + (i <= at ? '<i class="fa-solid fa-check"></i>' : i + 1) + "</span>" + s[1] + "</li>";
+        }).join("") + "</ol>";
+    }
+
+    function render(o) {
+        var rows = [["Subtotal", A.rupees(o.subtotal)]];
+        if (Number(o.discount) > 0) rows.push(["Discount (" + esc(o.coupon) + ")", "- " + A.rupees(o.discount)]);
+        rows.push(["GST (" + Number(o.gst_percent) + "%)", A.rupees(o.gst_amount)]);
+        rows.push(["Shipping", Number(o.shipping_fee) > 0 ? A.rupees(o.shipping_fee) : "Free"]);
+        el("body").innerHTML =
+            (placed ? '<div class="sr-placed"><div class="sr-done-icon"><i class="fa-solid fa-check"></i></div><h2>Thank you! Your order is placed.</h2><p>Order number <b>' + esc(o.number) + "</b>. We will confirm it shortly.</p></div>" : "") +
+            '<div class="sr-order-head"><div><span class="section-sub-title">Order</span><h2>' + esc(o.number) + "</h2><p>" + new Date(o.created_at).toLocaleString("en-IN", {dateStyle: "medium", timeStyle: "short"}) + '</p></div>' +
+            '<div class="sr-order-badges"><span class="sr-status sr-status-' + esc(o.status) + '">' + esc(o.status_label) + '</span><span class="sr-status sr-pay-' + esc(o.payment_status) + '">Payment: ' + esc(o.payment_status_label) + "</span></div></div>" +
+            tracker(o) +
+            (o.tracking_info ? '<p class="sr-admin-note"><i class="fa-solid fa-truck-fast"></i> ' + esc(o.tracking_info) + "</p>" : "") +
+            (o.admin_note ? '<p class="sr-admin-note"><i class="fa-solid fa-message"></i> ' + esc(o.admin_note) + "</p>" : "") +
+            '<div class="row g-4 mt-1"><div class="col-lg-7"><div class="sr-summary"><h3>Items</h3>' +
+            o.items.map(function (i) {
+                return '<div class="sr-co-item">' + (i.image ? '<img src="' + esc(i.image) + '" alt="">' : "<span></span>") +
+                    "<div><b>" + (i.product_slug ? '<a href="/product/' + esc(i.product_slug) + '/">' + esc(i.title) + "</a>" : esc(i.title)) + "</b><small>" + A.rupees(i.unit_price) + " &times; " + i.quantity + "</small></div><strong>" + A.rupees(i.line_total) + "</strong></div>";
+            }).join("") +
+            '<dl class="sr-summary-lines">' + rows.map(function (r) { return "<div><dt>" + r[0] + "</dt><dd>" + r[1] + "</dd></div>"; }).join("") +
+            '<div class="sr-summary-total"><dt>Total</dt><dd>' + A.rupees(o.total) + "</dd></div></dl></div></div>" +
+            '<div class="col-lg-5"><div class="sr-summary"><h3>' + esc(o.fulfilment_label) + "</h3><p><b>" + esc(o.name) + "</b><br>" + esc(o.phone) + (o.address ? "<br>" + esc(o.address) : "") + "</p>" +
+            "<h3 class=\"mt-4\">Payment</h3><p>" + esc(o.payment_method_label) + "</p>" +
+            (o.customer_note ? '<h3 class="mt-4">Your note</h3><p>' + esc(o.customer_note) + "</p>" : "") +
+            (o.needs_payment && o.payment ? '<button type="button" class="btn-default btn-gold w-100 mt-3" data-pay>Pay ' + A.rupees(o.total) + " Now</button>" : "") +
+            (o.can_cancel ? '<button type="button" class="btn-default w-100 mt-3" data-cancel-order>Cancel Order</button>' : "") +
+            '<a href="/account/" class="sr-link-btn">Back to My Orders</a></div></div></div>';
+        var payBtn = el("body").querySelector("[data-pay]");
+        if (payBtn) payBtn.addEventListener("click", function () { pay(o); });
+        var cancel = el("body").querySelector("[data-cancel-order]");
+        if (cancel) cancel.addEventListener("click", function () {
+            if (!window.confirm("Cancel this order?")) return;
+            cancel.disabled = true;
+            A.request("orders/" + id + "/cancel/", {method: "POST", auth: true}).then(function (d) { placed = false; render(d.order); })
+                .catch(function (err) { cancel.disabled = false; window.alert(err.message); });
+        });
+    }
+
+    function pay(o) {
+        var go = function () {
+            var rzp = new window.Razorpay(Object.assign({}, o.payment, {
+                theme: {color: "#121110"},
+                handler: function (res) {
+                    A.request("orders/" + id + "/verify-payment/", {method: "POST", auth: true, body: res}).then(load, load);
+                }
+            }));
+            rzp.open();
+        };
+        if (window.Razorpay) return go();
+        var s = document.createElement("script");
+        s.src = "https://checkout.razorpay.com/v1/checkout.js";
+        s.onload = go;
+        document.head.appendChild(s);
+    }
+
+    function load() {
+        if (!A.isLoggedIn()) {
+            el("loading").hidden = true;
+            el("guest").hidden = false;
+            A.openLogin("Login to see your order.").then(function () { el("guest").hidden = true; load(); });
+            return;
+        }
+        A.request("orders/" + id + "/", {auth: true}).then(function (o) {
+            el("loading").hidden = true;
+            el("body").hidden = false;
+            render(o);
+        }).catch(function (err) {
+            el("loading").hidden = true;
+            if (err.needsLogin) { A.logout(); load(); return; }
+            el("error").hidden = false;
+            el("error").textContent = err.message;
+        });
+    }
+    load();
+})();
+</script>
+{% endblock %}

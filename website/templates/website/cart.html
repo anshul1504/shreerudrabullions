@@ -1,0 +1,124 @@
+{% extends 'website/base.html' %}
+
+{% block title %}My Cart | Shree Rudra Bullion{% endblock %}
+
+{% block page_header %}
+{% include 'website/partials/page_header.html' with title="My Cart" %}
+{% endblock %}
+
+{% block content %}
+<div class="sr-section sr-cart-page">
+    <div class="container">
+        <div class="sr-loading" data-cart="loading">Loading your cart...</div>
+
+        <div class="sr-empty" data-cart="empty" hidden>
+            <i class="fa-solid fa-bag-shopping"></i>
+            <h3>Your cart is empty</h3>
+            <p>Explore our hallmark jewellery and bullion collection.</p>
+            <a href="{% url 'website:category_list' %}" class="btn-default btn-gold">Start Shopping</a>
+        </div>
+
+        <div class="row g-4" data-cart="filled" hidden>
+            <div class="col-lg-8">
+                <div class="sr-error" data-cart="problems" hidden></div>
+                <div class="sr-cart-list" data-cart="list"></div>
+                <a href="{% url 'website:category_list' %}" class="sr-text-link mt-3 d-inline-block"><i class="fa-solid fa-arrow-left"></i> Continue shopping</a>
+            </div>
+            <div class="col-lg-4">
+                <div class="sr-summary">
+                    <h3>Order Summary</h3>
+                    <form class="sr-coupon" data-cart="coupon-form">
+                        <input type="text" class="form-control" name="coupon" placeholder="Coupon code" autocomplete="off">
+                        <button type="submit" class="btn-default">Apply</button>
+                    </form>
+                    <small class="sr-coupon-msg" data-cart="coupon-msg"></small>
+                    <dl class="sr-summary-lines" data-cart="summary"></dl>
+                    <a href="{% url 'website:checkout' %}" class="btn-default btn-gold w-100 text-center" data-cart="checkout">Proceed To Checkout</a>
+                    <p class="sr-disclaimer" data-cart="note"></p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    var C = window.SRCart, A = window.SRAuth;
+    var el = function (name) { return document.querySelector('[data-cart="' + name + '"]'); };
+    var coupon = "";
+    try { coupon = sessionStorage.getItem("sr_coupon") || ""; } catch (e) {}
+
+    function esc(text) { var d = document.createElement("div"); d.textContent = text == null ? "" : String(text); return d.innerHTML; }
+
+    function summaryHtml(p) {
+        var rows = [["Subtotal", A.rupees(p.subtotal)]];
+        if (Number(p.discount) > 0) rows.push(["Discount (" + esc(p.coupon) + ")", "- " + A.rupees(p.discount)]);
+        rows.push(["GST (" + Number(p.gst_percent) + "%)", A.rupees(p.gst_amount)]);
+        rows.push(["Shipping", Number(p.shipping_fee) > 0 ? A.rupees(p.shipping_fee) : "Free"]);
+        return rows.map(function (r) { return "<div><dt>" + r[0] + "</dt><dd>" + r[1] + "</dd></div>"; }).join("") +
+            '<div class="sr-summary-total"><dt>Total</dt><dd>' + A.rupees(p.total) + "</dd></div>";
+    }
+
+    function render() {
+        if (!C.count()) {
+            el("loading").hidden = true;
+            el("filled").hidden = true;
+            el("empty").hidden = false;
+            return;
+        }
+        C.price({coupon: coupon}).then(function (p) {
+            el("loading").hidden = true;
+            if (!p.items.length) {
+                C.clear();
+                el("filled").hidden = true;
+                el("empty").hidden = false;
+                return;
+            }
+            el("empty").hidden = true;
+            el("filled").hidden = false;
+            el("problems").hidden = !p.problems.length;
+            el("problems").textContent = p.problems.join(" ");
+            el("list").innerHTML = p.items.map(function (i) {
+                return '<div class="sr-cart-item' + (i.in_stock ? "" : " out") + '">' +
+                    '<a href="/product/' + esc(i.slug) + '/" class="sr-cart-img">' + (i.image ? '<img src="' + esc(i.image) + '" alt="">' : "") + "</a>" +
+                    '<div class="sr-cart-info"><a href="/product/' + esc(i.slug) + '/"><h3>' + esc(i.title) + "</h3></a>" +
+                    "<p>" + A.rupees(i.unit_price) + " each" + (i.in_stock ? "" : " &middot; <b>Out of stock</b>") + "</p>" +
+                    '<button type="button" class="sr-link-btn" data-remove="' + esc(i.slug) + '"><i class="fa-regular fa-trash-can"></i> Remove</button></div>' +
+                    (i.in_stock ? '<div class="qty-box" data-qty><button type="button" class="qty-btn" data-step="-1">-</button><input type="number" class="qty-input" value="' + i.quantity + '" min="1" max="' + i.available + '" data-slug="' + esc(i.slug) + '"><button type="button" class="qty-btn" data-step="1">+</button></div>' : "<div></div>") +
+                    '<strong class="sr-cart-total">' + A.rupees(i.line_total) + "</strong></div>";
+            }).join("");
+            el("summary").innerHTML = summaryHtml(p);
+            el("coupon-msg").textContent = p.coupon_error || (p.coupon ? "Coupon " + p.coupon + " applied." : "");
+            el("coupon-msg").className = "sr-coupon-msg" + (p.coupon_error ? " bad" : p.coupon ? " good" : "");
+            el("coupon-form").coupon.value = coupon;
+            el("note").textContent = p.order_note || "";
+            if (!p.shop_open) {
+                el("problems").hidden = false;
+                el("problems").textContent = p.closed_message;
+                el("checkout").classList.add("disabled");
+            }
+        }).catch(function (err) {
+            el("loading").textContent = err.message;
+        });
+    }
+
+    document.addEventListener("click", function (e) {
+        var rm = e.target.closest("[data-remove]");
+        if (rm) { C.remove(rm.getAttribute("data-remove")); }
+    });
+    document.addEventListener("change", function (e) {
+        if (e.target.matches("input[data-slug]")) C.set(e.target.getAttribute("data-slug"), e.target.value);
+    });
+    el("coupon-form").addEventListener("submit", function (e) {
+        e.preventDefault();
+        coupon = e.target.coupon.value.trim().toUpperCase();
+        try { sessionStorage.setItem("sr_coupon", coupon); } catch (err) {}
+        render();
+    });
+    document.addEventListener("sr:cart-changed", render);
+    render();
+})();
+</script>
+{% endblock %}

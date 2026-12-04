@@ -61,12 +61,23 @@
                             {% if product.hallmark %}<div><span>Certification</span><strong>{{ product.hallmark }}</strong></div>{% endif %}
                         </div>
 
-                        <div class="sr-product-actions wow fadeInUp" data-wow-delay="0.5s">
+                        {% if product.is_in_stock %}
+                        <div class="product-single-content-body sr-buy-row">
+                            <div class="qty-box" data-qty>
+                                <button type="button" class="qty-btn minus" data-step="-1" aria-label="Less">-</button>
+                                <input type="number" class="qty-input" id="srProductQty" value="1" min="1" max="10" aria-label="Quantity">
+                                <button type="button" class="qty-btn plus" data-step="1" aria-label="More">+</button>
+                            </div>
+                            <button type="button" class="btn-default btn-gold" data-add-to-cart="{{ product.slug }}" data-title="{{ product.title }}" data-qty-from="#srProductQty"><i class="fa-solid fa-bag-shopping"></i> Add To Cart</button>
+                            <button type="button" class="btn-default" data-buy-now="{{ product.slug }}" data-qty-from="#srProductQty">Buy Now</button>
+                        </div>
+                        {% endif %}
+                        <div class="sr-product-actions">
                             {% if whatsapp_phone %}
-                            <a href="https://wa.me/{{ whatsapp_phone }}?text={{ 'Hello, I am interested in '|urlencode }}{{ product.title|urlencode }}" target="_blank" rel="noopener" class="btn-default btn-gold"><i class="fa-brands fa-whatsapp"></i> Enquire on WhatsApp</a>
+                            <a href="https://wa.me/{{ whatsapp_phone }}?text={{ 'Hello, I am interested in '|urlencode }}{{ product.title|urlencode }}" target="_blank" rel="noopener" class="sr-text-link"><i class="fa-brands fa-whatsapp"></i> Ask on WhatsApp</a>
                             {% endif %}
                             {% if site and site.phone %}
-                            <a href="tel:{{ site.phone }}" class="btn-default"><i class="fa-solid fa-phone"></i> Call The Desk</a>
+                            <a href="tel:{{ site.phone }}" class="sr-text-link"><i class="fa-solid fa-phone"></i> Call the desk</a>
                             {% endif %}
                         </div>
 

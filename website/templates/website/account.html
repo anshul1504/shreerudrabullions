@@ -34,8 +34,15 @@
                 </div>
             </div>
 
+            <div class="sr-tabs" role="tablist">
+                <button type="button" class="active" data-tab="orders">My Orders</button>
+                <button type="button" data-tab="bookings">Rate Bookings</button>
+                <button type="button" data-tab="addresses">Addresses</button>
+            </div>
             <div class="sr-error" data-account="list-error" hidden></div>
-            <div class="sr-bookings" data-account="list">
+            <div class="sr-bookings" data-pane="orders" data-account="orders"><div class="sr-loading">Loading your orders...</div></div>
+            <div class="sr-bookings" data-pane="addresses" data-account="addresses" hidden></div>
+            <div class="sr-bookings" data-pane="bookings" data-account="list" hidden>
                 <div class="sr-loading">Loading your bookings...</div>
             </div>
         </div>
@@ -70,6 +77,8 @@
         if (loggedIn) {
             q("hello").textContent = "Hello, " + ((auth.user && auth.user.name) || "Customer");
             loadBookings();
+            loadOrders();
+            loadAddresses();
         }
     }
 
@@ -124,6 +133,48 @@
     });
 
     q("logout").addEventListener("click", function () { A.logout(); render(); });
+    function loadOrders() {
+        A.request("orders/", {auth: true}).then(function (data) {
+            var list = data.orders || [];
+            q("orders").innerHTML = list.length ? list.map(function (o) {
+                return '<a class="sr-booking-item sr-order-item" href="/orders/' + o.id + '/">' +
+                    '<div class="sr-booking-main"><span class="sr-badge sr-buy">' + escapeHtml(o.fulfilment_label) + '</span>' +
+                    '<h3>' + escapeHtml(o.number) + '</h3><p>' + escapeHtml(new Date(o.created_at).toLocaleString("en-IN", {dateStyle: "medium", timeStyle: "short"})) + '</p></div>' +
+                    '<div class="sr-booking-figs"><div><span>Items</span><strong>' + o.item_count + '</strong></div>' +
+                    '<div><span>Payment</span><strong>' + escapeHtml(o.payment_status_label) + '</strong></div>' +
+                    '<div><span>Total</span><strong>' + escapeHtml(A.rupees(o.total)) + '</strong></div></div>' +
+                    '<div class="sr-booking-status"><span class="sr-status sr-status-' + escapeHtml(o.status) + '">' + escapeHtml(o.status_label) + '</span><span class="sr-link-btn">View <i class="fa-solid fa-arrow-right"></i></span></div></a>';
+            }).join("") : '<div class="sr-empty"><i class="fa-solid fa-bag-shopping"></i><h3>No orders yet</h3><p>Your jewellery and bullion orders will show here.</p><a href="/category/" class="btn-default btn-gold">Start Shopping</a></div>';
+        }).catch(function (err) { q("orders").innerHTML = ""; showError("list-error", err.message); });
+    }
+
+    function loadAddresses() {
+        A.request("addresses/", {auth: true}).then(function (data) {
+            var list = data.addresses || [];
+            q("addresses").innerHTML = list.length ? list.map(function (a) {
+                return '<div class="sr-booking-item sr-address-item"><div class="sr-booking-main"><h3>' + escapeHtml(a.name) + '</h3><p>' + escapeHtml(a.phone) + '</p></div>' +
+                    '<p class="mb-0">' + escapeHtml([a.line1, a.line2, a.city, a.state, a.pincode].filter(Boolean).join(", ")) + '</p>' +
+                    '<div class="sr-booking-status"><button type="button" class="sr-link-btn" data-del-address="' + a.id + '">Delete</button></div></div>';
+            }).join("") : '<div class="sr-empty"><i class="fa-solid fa-location-dot"></i><h3>No saved addresses</h3><p>Addresses you use at checkout are saved here.</p></div>';
+        }).catch(function () {});
+    }
+
+    document.addEventListener("click", function (e) {
+        var tab = e.target.closest("[data-tab]");
+        if (tab) {
+            document.querySelectorAll("[data-tab]").forEach(function (t) { t.classList.toggle("active", t === tab); });
+            document.querySelectorAll("[data-pane]").forEach(function (p) { p.hidden = p.getAttribute("data-pane") !== tab.getAttribute("data-tab"); });
+        }
+        var del = e.target.closest("[data-del-address]");
+        if (del && window.confirm("Delete this address?")) {
+            A.request("addresses/" + del.getAttribute("data-del-address") + "/", {method: "DELETE", auth: true}).then(loadAddresses, loadAddresses);
+        }
+    });
+    if (/bookings/.test(window.location.hash)) {
+        var bt = document.querySelector('[data-tab="bookings"]');
+        if (bt) bt.click();
+    }
+
     document.addEventListener("sr:booking-created", loadBookings);
     document.addEventListener("sr:auth-changed", render);
 

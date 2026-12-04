@@ -1,0 +1,234 @@
+{% extends 'website/base.html' %}
+
+{% block title %}Checkout | Shree Rudra Bullion{% endblock %}
+
+{% block page_header %}
+{% url 'website:cart' as cart_url %}
+{% include 'website/partials/page_header.html' with title="Checkout" parent_title="Cart" parent_url=cart_url %}
+{% endblock %}
+
+{% block content %}
+<div class="sr-section sr-checkout-page">
+    <div class="container">
+        <div class="sr-loading" data-co="loading">Loading checkout...</div>
+
+        <div class="sr-empty" data-co="guest" hidden>
+            <i class="fa-regular fa-user"></i>
+            <h3>Login to checkout</h3>
+            <p>Create a free account or login with your mobile number.</p>
+            <button type="button" class="btn-default btn-gold" data-auth-open="login">Login / Create Account</button>
+        </div>
+
+        <div class="sr-empty" data-co="empty" hidden>
+            <i class="fa-solid fa-bag-shopping"></i>
+            <h3>Your cart is empty</h3>
+            <a href="{% url 'website:category_list' %}" class="btn-default btn-gold">Start Shopping</a>
+        </div>
+
+        <form class="row g-4 sr-form" data-co="form" novalidate hidden>
+            <div class="col-lg-7">
+                <div class="sr-error" data-co="error" hidden></div>
+
+                <div class="sr-co-block">
+                    <h3><span>1</span> Delivery method</h3>
+                    <div class="sr-choice-list" data-co="fulfilment"></div>
+                </div>
+
+                <div class="sr-co-block">
+                    <h3><span>2</span> <span data-co="address-title">Delivery address</span></h3>
+                    <div class="sr-choice-list" data-co="saved"></div>
+                    <div class="sr-address-fields" data-co="new-address">
+                        <div class="row g-3">
+                            <div class="col-md-6"><label>Full name*</label><input type="text" class="form-control" name="name" autocomplete="name" required></div>
+                            <div class="col-md-6"><label>Mobile number*</label><input type="tel" class="form-control" name="phone" inputmode="numeric" maxlength="10" autocomplete="tel" required></div>
+                            <div class="col-12" data-only="delivery"><label>House / street*</label><input type="text" class="form-control" name="line1" autocomplete="address-line1"></div>
+                            <div class="col-12" data-only="delivery"><label>Area / landmark</label><input type="text" class="form-control" name="line2" autocomplete="address-line2"></div>
+                            <div class="col-md-4" data-only="delivery"><label>City*</label><input type="text" class="form-control" name="city" autocomplete="address-level2"></div>
+                            <div class="col-md-4" data-only="delivery"><label>State*</label><input type="text" class="form-control" name="state" value="Madhya Pradesh" autocomplete="address-level1"></div>
+                            <div class="col-md-4" data-only="delivery"><label>PIN code*</label><input type="text" class="form-control" name="pincode" inputmode="numeric" maxlength="6" autocomplete="postal-code"></div>
+                            <div class="col-12" data-only="delivery"><label class="sr-check"><input type="checkbox" name="save_address" checked> Save this address for next time</label></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="sr-co-block">
+                    <h3><span>3</span> Payment</h3>
+                    <div class="sr-choice-list" data-co="payment"></div>
+                </div>
+
+                <div class="sr-co-block">
+                    <h3><span>4</span> Note (optional)</h3>
+                    <textarea class="form-control" name="note" rows="2" maxlength="500" placeholder="Anything we should know?"></textarea>
+                </div>
+            </div>
+
+            <div class="col-lg-5">
+                <div class="sr-summary">
+                    <h3>Your Order</h3>
+                    <div class="sr-co-items" data-co="items"></div>
+                    <dl class="sr-summary-lines" data-co="summary"></dl>
+                    <button type="submit" class="btn-default btn-gold w-100" data-co="place">Place Order</button>
+                    <p class="sr-disclaimer" data-co="note"></p>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    var C = window.SRCart, A = window.SRAuth;
+    var form = document.querySelector('[data-co="form"]');
+    var el = function (name) { return document.querySelector('[data-co="' + name + '"]'); };
+    var state = {fulfilment: null, payment: null, addressId: null, addresses: [], priced: null};
+    var coupon = "";
+    try { coupon = sessionStorage.getItem("sr_coupon") || ""; } catch (e) {}
+
+    function esc(t) { var d = document.createElement("div"); d.textContent = t == null ? "" : String(t); return d.innerHTML; }
+    function show(name) { ["loading", "guest", "empty", "form"].forEach(function (n) { el(n).hidden = n !== name; }); }
+    function error(msg) { el("error").textContent = msg || ""; el("error").hidden = !msg; if (msg) el("error").scrollIntoView({block: "center", behavior: "smooth"}); }
+
+    function choice(name, value, title, sub, checked) {
+        return '<label class="sr-choice"><input type="radio" name="' + name + '" value="' + esc(value) + '"' + (checked ? " checked" : "") + '><span><b>' + title + "</b>" + (sub ? "<small>" + sub + "</small>" : "") + "</span></label>";
+    }
+
+    function renderAddresses() {
+        var delivery = state.fulfilment === "delivery";
+        el("address-title").textContent = delivery ? "Delivery address" : "Pickup contact";
+        form.querySelectorAll('[data-only="delivery"]').forEach(function (n) { n.hidden = !delivery; });
+        if (!delivery || !state.addresses.length) {
+            el("saved").innerHTML = "";
+            el("new-address").hidden = false;
+            state.addressId = null;
+            return;
+        }
+        if (state.addressId === null && state.addresses.length) state.addressId = String(state.addresses[0].id);
+        el("saved").innerHTML = state.addresses.map(function (a) {
+            return choice("address_id", a.id, esc(a.name) + " &middot; " + esc(a.phone), esc([a.line1, a.line2, a.city, a.pincode].filter(Boolean).join(", ")), String(a.id) === state.addressId);
+        }).join("") + choice("address_id", "new", "+ Add a new address", "", state.addressId === "new");
+        el("new-address").hidden = state.addressId !== "new";
+    }
+
+    function renderPrice() {
+        return C.price({coupon: coupon, fulfilment: state.fulfilment}).then(function (p) {
+            state.priced = p;
+            if (!p.items.filter(function (i) { return i.in_stock; }).length) { show("empty"); return; }
+            show("form");
+            state.fulfilment = p.fulfilment;
+            el("fulfilment").innerHTML = p.fulfilment_options.map(function (o) {
+                return choice("fulfilment", o.key, o.label, o.key === "pickup" ? "Collect from our Jhabua store" : "Delivered to your address", o.key === p.fulfilment);
+            }).join("");
+            var keys = p.payment_methods.map(function (m) { return m.key; });
+            if (keys.indexOf(state.payment) < 0) state.payment = keys[0] || null;
+            el("payment").innerHTML = p.payment_methods.length ? p.payment_methods.map(function (m) {
+                return choice("payment_method", m.key, m.label, m.key === "online" ? "Secure payment by Razorpay" : "", m.key === state.payment);
+            }).join("") : '<p class="sr-hint">No payment method is available for this order. Please contact the desk.</p>';
+            el("items").innerHTML = p.items.filter(function (i) { return i.in_stock; }).map(function (i) {
+                return '<div class="sr-co-item">' + (i.image ? '<img src="' + esc(i.image) + '" alt="">' : "<span></span>") +
+                    "<div><b>" + esc(i.title) + "</b><small>Qty " + i.quantity + "</small></div><strong>" + A.rupees(i.line_total) + "</strong></div>";
+            }).join("");
+            var rows = [["Subtotal", A.rupees(p.subtotal)]];
+            if (Number(p.discount) > 0) rows.push(["Discount (" + esc(p.coupon) + ")", "- " + A.rupees(p.discount)]);
+            rows.push(["GST (" + Number(p.gst_percent) + "%)", A.rupees(p.gst_amount)]);
+            rows.push(["Shipping", Number(p.shipping_fee) > 0 ? A.rupees(p.shipping_fee) : "Free"]);
+            el("summary").innerHTML = rows.map(function (r) { return "<div><dt>" + r[0] + "</dt><dd>" + r[1] + "</dd></div>"; }).join("") +
+                '<div class="sr-summary-total"><dt>Total</dt><dd>' + A.rupees(p.total) + "</dd></div>";
+            el("note").textContent = p.order_note || "";
+            el("place").disabled = !p.shop_open || !p.payment_methods.length;
+            error(p.shop_open ? (p.problems[0] || "") : p.closed_message);
+            renderAddresses();
+        });
+    }
+
+    function start() {
+        if (!C.count()) { show("empty"); return; }
+        if (!A.isLoggedIn()) {
+            show("guest");
+            A.openLogin("Login or create a free account to place your order.").then(start);
+            return;
+        }
+        var user = (A.get() || {}).user || {};
+        if (!form.name.value) form.name.value = user.name || "";
+        if (!form.phone.value) form.phone.value = user.mobile || "";
+        A.request("addresses/", {auth: true}).then(function (d) {
+            state.addresses = d.addresses || [];
+        }).catch(function (err) {
+            if (err.needsLogin) { A.logout(); start(); throw err; }
+        }).then(renderPrice).catch(function (err) {
+            if (!err.needsLogin) { show("form"); error(err.message); }
+        });
+    }
+
+    form.addEventListener("change", function (e) {
+        if (e.target.name === "fulfilment") { state.fulfilment = e.target.value; renderPrice(); }
+        if (e.target.name === "payment_method") state.payment = e.target.value;
+        if (e.target.name === "address_id") { state.addressId = e.target.value; renderAddresses(); }
+    });
+
+    function loadRazorpay() {
+        return new Promise(function (resolve, reject) {
+            if (window.Razorpay) return resolve();
+            var s = document.createElement("script");
+            s.src = "https://checkout.razorpay.com/v1/checkout.js";
+            s.onload = resolve;
+            s.onerror = function () { reject(new Error("Could not load the payment window.")); };
+            document.head.appendChild(s);
+        });
+    }
+
+    function pay(order, payment) {
+        var done = function () { window.location.href = "/orders/" + order.id + "/?placed=1"; };
+        loadRazorpay().then(function () {
+            var rzp = new window.Razorpay(Object.assign({}, payment, {
+                theme: {color: "#121110"},
+                handler: function (res) {
+                    A.request("orders/" + order.id + "/verify-payment/", {method: "POST", auth: true, body: res}).then(done, done);
+                },
+                modal: {ondismiss: done}
+            }));
+            rzp.open();
+        }).catch(done);
+    }
+
+    form.addEventListener("submit", function (e) {
+        e.preventDefault();
+        error("");
+        var body = {
+            items: C.items(),
+            coupon: coupon,
+            fulfilment: state.fulfilment,
+            payment_method: state.payment,
+            note: form.note.value.trim()
+        };
+        if (state.fulfilment === "delivery" && state.addressId && state.addressId !== "new") {
+            body.address_id = Number(state.addressId);
+        } else {
+            body.address = {name: form.name.value, phone: form.phone.value, line1: form.line1.value, line2: form.line2.value,
+                            city: form.city.value, state: form.state.value, pincode: form.pincode.value};
+            body.save_address = state.fulfilment === "delivery" && form.save_address.checked;
+        }
+        var btn = el("place");
+        btn.disabled = true;
+        btn.classList.add("is-busy");
+        A.request("orders/", {method: "POST", auth: true, body: body}).then(function (data) {
+            C.clear();
+            try { sessionStorage.removeItem("sr_coupon"); } catch (err) {}
+            if (data.payment) {
+                pay(data.order, data.payment);
+            } else {
+                window.location.href = "/orders/" + data.order.id + "/?placed=1";
+            }
+        }).catch(function (err) {
+            btn.disabled = false;
+            btn.classList.remove("is-busy");
+            if (err.needsLogin) { A.logout(); start(); return; }
+            error(err.message);
+        });
+    });
+
+    start();
+})();
+</script>
+{% endblock %}
