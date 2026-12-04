@@ -1,206 +1,123 @@
 {% extends 'website/base.html' %}
-{% load static %}
+{% load static sr_tags %}
 
-{% block content %}
+{% block title %}{{ product.title }} | {% if site %}{{ site.site_name }}{% else %}Shree Rudra Bullion{% endif %}{% endblock %}
 
-<main class="main">
-    <!-- ================= BREADCRUMB ================= -->
-    <nav aria-label="breadcrumb" class="breadcrumb-nav border-0 mb-0">
-        <div class="container d-flex align-items-center">
-            <ol class="breadcrumb">
-                <li class="breadcrumb-item">
-                    <a href="{% url 'website:home' %}">Home</a>
-                </li>
-                <li class="breadcrumb-item">
-                    <a href="{% url 'website:category_list' %}">Products</a>
-                </li>
-                <li class="breadcrumb-item active" aria-current="page">
-                    {{ product.title }}
-                </li>
-            </ol>
-        </div>
-    </nav>
-
-    <!-- ================= PAGE CONTENT ================= -->
-    <div class="page-content product-page">
-        <div class="container">
-
-            <!-- ================= PRODUCT TOP ================= -->
-            <div class="product-details-top">
-                <div class="row">
-
-                    <!-- ========= PRODUCT IMAGES ========= -->
-                    <div class="col-md-6">
-                        <div class="product-gallery">
-                            <div class="row">
-
-                               <!-- Main Image -->
-                    <figure class="product-main-image">
-                        {% with product.images.first as main_img %}
-                            {% if main_img %}
-                                <img id="product-zoom"
-                                    src="{{ main_img.image.url }}"
-                                    data-zoom-image="{{ main_img.image.url }}"
-                                    alt="{{ product.title }}">
-                            {% else %}
-                                <img id="product-zoom"
-                                    src="{% static 'website/assets/landing-assets/images/lazy.png' %}"
-                                    data-zoom-image="{% static 'website/assets/landing-assets/images/lazy.png' %}"
-                                    alt="{{ product.title }}">
-                            {% endif %}
-                        {% endwith %}
-                    </figure>
-
-                    <!-- Thumbnails -->
-                    <div class="product-image-gallery">
-                        {% for img in product.images.all %}
-                        <a class="product-gallery-item {% if forloop.first %}active{% endif %}"
-                        href="#"
-                        data-image="{{ img.image.url }}"
-                        data-zoom-image="{{ img.image.url }}">
-                            <img src="{{ img.image.url }}" alt="{{ product.title }}">
-                        </a>
-                        {% endfor %}
-                    </div>
-
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- ========= PRODUCT DETAILS ========= -->
-                    <div class="col-md-6">
-                        <div class="product-details">
-
-                            <div class="product-cat mb-2">
-                                <a href="{% url 'website:category' product.category.slug %}">
-                                    {{ product.category.title }}
-                                </a>
-                                {% if product.subcategory %}
-                                <span> / {{ product.subcategory.title }}</span>
-                                {% endif %}
-                            </div>
-
-                            <h1 class="product-title">
-                                {{ product.title }}
-                            </h1>
-
-                            <div class="product-summary">
-                                <div class="summary-row"><span class="key">Category</span><span class="val">{{ product.category.title }}{% if product.subcategory %} / {{ product.subcategory.title }}{% endif %}</span></div>
-                                <div class="summary-row"><span class="key">Metal</span><span class="val">{{ product.get_metal_type_display }}</span></div>
-                                {% if product.weight %}<div class="summary-row"><span class="key">Weight</span><span class="val">{{ product.weight }} KG</span></div>{% endif %}
-                                {% if product.purity %}<div class="summary-row"><span class="key">Purity</span><span class="val">{{ product.purity }}</span></div>{% endif %}
-                                {% if product.hallmark %}<div class="summary-row"><span class="key">Hallmark</span><span class="val">{{ product.hallmark }}</span></div>{% endif %}
-                                {% if product.making_charges %}<div class="summary-row"><span class="key">Making Charges</span><span class="val">Rs. {{ product.making_charges }}</span></div>{% endif %}
-                            </div>
-
-                            <!-- PRICE -->
-                            <div class="product-price mb-2">
-                                {% if product.old_price %}
-                                    <span class="new-price">Rs. {{ product.price }}</span>
-                                    <span class="old-price">Rs. {{ product.old_price }}</span>
-                                {% else %}
-                                    Rs. {{ product.price }}
-                                {% endif %}
-                            </div>
-                            <div class="price-note">
-                                Indicative pricing. Final bullion/jewellery rate may vary with live market movement.
-                            </div>
-
-                            <!-- STOCK -->
-                            <div class="mb-2">
-                                {% if product.is_in_stock %}
-                                    <span class="stock-badge in">In Stock</span>
-                                {% else %}
-                                    <span class="stock-badge out">Out of Stock</span>
-                                {% endif %}
-                            </div>
-                            <ul class="trust-notes">
-                                <li>Live rate linked pricing support available.</li>
-                                <li>BIS/purity details shared transparently.</li>
-                                <li>Bulk quote available for dealer requirements.</li>
-                            </ul>
-
-                            <!-- SHORT DESCRIPTION -->
-                            {% if product.description %}
-                            <div class="product-content">
-                                {{ product.description|striptags|truncatewords:25 }}
-                            </div>
-                            {% endif %}
-
-
-                            <div class="shipping-box">
-                                <strong><i class="icon-truck"></i> Shipping:</strong>
-                                <div>{{ product.shipping_details|striptags|truncatewords:20 }}</div>
-                            </div>
-
-
-
-                            <!-- ACTION BUTTONS -->
-                            <div class="product-details-action mt-3">
-                                <a href="{% if site and site.phone %}tel:{{ site.phone }}{% else %}{% url 'website:contact' %}{% endif %}" class="btn btn-outline-primary">
-                                    <i class="icon-phone"></i>
-                                    <span>Make a Call</span>
-                                </a>
-
-                                <a href="https://wa.me/{{ whatsapp_phone }}?text=Hello%2C%20I%20am%20interested%20in%20the%20product%20{{ product.title }}.%20Please%20share%20more%20details."
-                                target="_blank"
-                                class="btn btn-outline-success ml-2">
-                                    <i class="icon-whatsapp"></i>
-                                    <span>Get Details on WhatsApp</span>
-                                </a>
-                            </div>
-
-
-                        </div>
-                    </div>
-
-                </div>
-            </div>
-
-            <!-- ================= TABS ================= -->
-            <div class="product-details-tab mt-4">
-                <ul class="nav nav-pills justify-content-center" role="tablist">
-
-                    <li class="nav-item">
-                        <a class="nav-link active"
-                           data-toggle="tab"
-                           href="#product-desc"
-                           role="tab">
-                            Description
-                        </a>
-                    </li>
-
-                    <li class="nav-item">
-                        <a class="nav-link"
-                           data-toggle="tab"
-                           href="#product-shipping"
-                           role="tab">
-                            Shipping
-                        </a>
-                    </li>
-
-                </ul>
-
-                <div class="tab-content mt-3">
-
-                    <!-- DESCRIPTION TAB -->
-                    <div class="tab-pane fade show active" id="product-desc" role="tabpanel">
-                        {{ product.description|safe }}
-                    </div>
-
-                    <!-- SHIPPING TAB -->
-                    <div class="tab-pane fade" id="product-shipping" role="tabpanel">
-                        {{ product.shipping_details|safe }}
-                    </div>
-
-                </div>
-            </div>
-
-        </div>
-    </div>
-
-</main>
-
-
+{% block page_header %}
+{% url 'website:category' product.category.slug as cat_url %}
+{% include 'website/partials/page_header.html' with title=product.title parent_title=product.category.title parent_url=cat_url crumb="Product" %}
 {% endblock %}
 
+{% block content %}
+<div class="page-product-single">
+    <div class="container">
+        <div class="row">
+            <div class="col-lg-12">
+                <div class="product-single-info-box">
+                    <div class="product-single-image-box wow fadeInUp">
+                        <div class="swiper product-single-image-slider{% if product.images.count < 2 %} sr-no-thumbs{% endif %}">
+                            <div class="swiper-wrapper">
+                                {% for img in product.images.all %}
+                                <div class="swiper-slide"><figure><img src="{{ img.image.url }}" alt=""></figure></div>
+                                {% empty %}
+                                <div class="swiper-slide"><figure><img src="{% static 'website/cignet/images/product-image-1.png' %}" alt=""></figure></div>
+                                {% endfor %}
+                            </div>
+                        </div>
+                        <div class="swiper product-single-image-item">
+                            <div class="swiper-wrapper">
+                                {% for img in product.images.all %}
+                                <div class="swiper-slide"><figure><img src="{{ img.image.url }}" alt="{{ product.title }}"></figure></div>
+                                {% empty %}
+                                <div class="swiper-slide"><figure><img src="{% static 'website/cignet/images/product-image-1.png' %}" alt="{{ product.title }}"></figure></div>
+                                {% endfor %}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="product-single-info-content">
+                        <div class="product-single-title wow fadeInUp">
+                            <h1>{{ product.title }}</h1>
+                            <span>{{ product.category.title }}{% if product.subcategory %} &middot; {{ product.subcategory.title }}{% endif %}</span>
+                        </div>
+                        {% if product.description %}
+                        <div class="product-single-description wow fadeInUp" data-wow-delay="0.2s">
+                            <p>{{ product.description|striptags|truncatewords:40 }}</p>
+                        </div>
+                        {% endif %}
+                        <div class="product-single-price wow fadeInUp" data-wow-delay="0.3s">
+                            <h2>&#8377; {{ product.price|inr }}{% if product.old_price %} <sub>&#8377; {{ product.old_price|inr }}</sub>{% endif %}</h2>
+                            <span class="sr-stock{% if not product.is_in_stock %} out{% endif %}">
+                                <i class="fa-solid {% if product.is_in_stock %}fa-circle-check{% else %}fa-circle-xmark{% endif %}"></i>
+                                {% if product.is_in_stock %}In stock{% else %}Out of stock{% endif %}
+                            </span>
+                        </div>
+
+                        <div class="sr-spec-grid wow fadeInUp" data-wow-delay="0.4s">
+                            <div><span>Metal</span><strong>{{ product.get_metal_type_display }}</strong></div>
+                            {% if product.purity %}<div><span>Purity</span><strong>{{ product.purity }}</strong></div>{% endif %}
+                            {% if product.weight %}<div><span>Weight</span><strong>{{ product.weight|floatformat:"-3" }} g</strong></div>{% endif %}
+                            {% if product.making_charges %}<div><span>Making charges</span><strong>&#8377; {{ product.making_charges|inr }}</strong></div>{% endif %}
+                            {% if product.hallmark %}<div><span>Certification</span><strong>{{ product.hallmark }}</strong></div>{% endif %}
+                        </div>
+
+                        <div class="sr-product-actions wow fadeInUp" data-wow-delay="0.5s">
+                            {% if whatsapp_phone %}
+                            <a href="https://wa.me/{{ whatsapp_phone }}?text={{ 'Hello, I am interested in '|urlencode }}{{ product.title|urlencode }}" target="_blank" rel="noopener" class="btn-default btn-gold"><i class="fa-brands fa-whatsapp"></i> Enquire on WhatsApp</a>
+                            {% endif %}
+                            {% if site and site.phone %}
+                            <a href="tel:{{ site.phone }}" class="btn-default"><i class="fa-solid fa-phone"></i> Call The Desk</a>
+                            {% endif %}
+                        </div>
+
+                        <div class="product-single-content-footer wow fadeInUp" data-wow-delay="0.6s">
+                            <div class="product-shipping-box">
+                                <ul>
+                                    <li><img src="{% static 'website/cignet/images/icon-product-shipping-1.svg' %}" alt="">{% if product.shipping_details %}{{ product.shipping_details|striptags|truncatewords:20 }}{% else %}Pickup from store or secure delivery{% endif %}</li>
+                                    <li><img src="{% static 'website/cignet/images/icon-product-shipping-2.svg' %}" alt="">Price confirmed at the current live rate</li>
+                                    <li><img src="{% static 'website/cignet/images/icon-product-shipping-3.svg' %}" alt="">Trusted by customers across Jhabua</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                {% if product.description or product.shipping_details %}
+                <div class="product-single-review-box wow fadeInUp">
+                    <div class="product-single-review-tab tab-content">
+                        <div class="product-step-nav">
+                            <ul class="nav nav-tabs" role="tablist">
+                                <li class="nav-item" role="presentation"><button class="nav-link active" id="desc-tab" data-bs-toggle="tab" data-bs-target="#desc" type="button" role="tab" aria-controls="desc" aria-selected="true">Product Description</button></li>
+                                <li class="nav-item" role="presentation"><button class="nav-link" id="info-tab" data-bs-toggle="tab" data-bs-target="#info" type="button" role="tab" aria-controls="info" aria-selected="false">Additional Information</button></li>
+                                {% if product.shipping_details %}<li class="nav-item" role="presentation"><button class="nav-link" id="ship-tab" data-bs-toggle="tab" data-bs-target="#ship" type="button" role="tab" aria-controls="ship" aria-selected="false">Shipping</button></li>{% endif %}
+                            </ul>
+                        </div>
+                        <div class="product-tab-item-box tab-pane fade show active" id="desc" role="tabpanel">
+                            <div class="product-tab-item-content">{{ product.description|safe }}</div>
+                        </div>
+                        <div class="product-tab-item-box tab-pane fade" id="info" role="tabpanel">
+                            <div class="product-additional-content">
+                                <div class="product-additional-info-table">
+                                    <table>
+                                        <tr><td><b>Category</b></td><td>{{ product.category.title }}</td></tr>
+                                        <tr><td><b>Metal</b></td><td>{{ product.get_metal_type_display }}</td></tr>
+                                        {% if product.purity %}<tr><td><b>Purity</b></td><td>{{ product.purity }}</td></tr>{% endif %}
+                                        {% if product.weight %}<tr><td><b>Weight</b></td><td>{{ product.weight|floatformat:"-3" }} g</td></tr>{% endif %}
+                                        {% if product.hallmark %}<tr><td><b>Hallmark</b></td><td>{{ product.hallmark }}</td></tr>{% endif %}
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                        {% if product.shipping_details %}
+                        <div class="product-tab-item-box tab-pane fade" id="ship" role="tabpanel">
+                            <div class="product-tab-item-content">{{ product.shipping_details|safe }}</div>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

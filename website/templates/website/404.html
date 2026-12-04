@@ -4,25 +4,25 @@
 {% block title %}Page Not Found{% endblock %}
 
 {% block content %}
-<main class="main error-page error-404-page">
-    <div class="page-content">
-        <div class="container">
-            <section class="error-shell text-center">
-                <p class="section-eyebrow">404 Error</p>
-                <h1>Page Not Found</h1>
-                <p>The page you are looking for may have been moved, removed, or the link may be incorrect.</p>
-                <div class="error-actions">
-                    <a href="{% url 'website:bullion_rates' %}" class="btn btn-outline-primary-2 btn-minwidth-sm">
-                        <span>View Live Rates</span>
-                        <i class="icon-long-arrow-right"></i>
-                    </a>
-                    <a href="{% url 'website:contact' %}" class="btn btn-outline-primary-2 btn-minwidth-sm">
-                        <span>Contact Desk</span>
-                        <i class="icon-long-arrow-right"></i>
-                    </a>
+<div class="error-page sr-section">
+    <div class="container">
+        <div class="row">
+            <div class="col-lg-12">
+                <div class="error-page-image wow fadeInUp">
+                    <img src="{% static 'website/cignet/images/404-error-image.png' %}" alt="">
                 </div>
-            </section>
+                <div class="error-page-content">
+                    <div class="section-title">
+                        <h1>Page Not Found</h1>
+                        <p>The page you are looking for has moved or does not exist.</p>
+                    </div>
+                    <div class="error-page-content-body">
+                        <a class="btn-default btn-gold" href="{% url 'website:bullion_rates' %}"><span>View Live Rates</span></a>
+                        <a class="btn-default" href="{% url 'website:contact' %}">Contact Us</a>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
-</main>
+</div>
 {% endblock %}

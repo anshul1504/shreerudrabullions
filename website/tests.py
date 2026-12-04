@@ -1,3 +1,4 @@
+import time
 from django.test import TestCase, override_settings
 from django.contrib.staticfiles.testing import StaticLiveServerTestCase
 from django.contrib.auth.models import User
@@ -579,18 +580,23 @@ class FrontendSeleniumTests(StaticLiveServerTestCase):
 
         self.assertLessEqual(logo_rect["x"] + logo_rect["width"], brand_rect["x"] + 2)
         self.assertLessEqual(brand_rect["x"] + brand_rect["width"], menu_rect["x"] + 2)
-        self.assertIn("SHREE RUDRA", brand.text)
+        self.assertIn("SHREE RUDRA", brand.text.upper())
         self.assertTrue(brand.is_displayed())
 
     def test_contact_positive_submission_reaches_success_state(self):
         from selenium.webdriver.common.by import By
 
         self.open_path(reverse("website:contact"))
-        self.driver.find_element(By.NAME, "name").send_keys("Selenium User")
-        self.driver.find_element(By.NAME, "email").send_keys("selenium@example.com")
-        self.driver.find_element(By.NAME, "phone").send_keys("9999999999")
-        self.driver.find_element(By.NAME, "message").send_keys("Please share rates.")
-        self.driver.find_element(By.CSS_SELECTOR, "button[type='submit']").click()
+        self.driver.find_element(By.CSS_SELECTOR, ".contact-form [name='name']").send_keys("Selenium User")
+        self.driver.find_element(By.CSS_SELECTOR, ".contact-form [name='email']").send_keys("selenium@example.com")
+        self.driver.find_element(By.CSS_SELECTOR, ".contact-form [name='phone']").send_keys("9999999999")
+        self.driver.find_element(By.CSS_SELECTOR, ".contact-form [name='message']").send_keys("Please share rates.")
+        submit = self.driver.find_element(By.CSS_SELECTOR, ".contact-form button[type='submit']")
+        self.driver.execute_script("arguments[0].scrollIntoView({block: 'center'});", submit)
+        time.sleep(0.5)
+        submit.click()
+        from selenium.webdriver.support.ui import WebDriverWait
+        WebDriverWait(self.driver, 10).until(lambda driver: "submitted=1" in driver.current_url)
 
         self.assertIn("submitted=1", self.driver.current_url)
         self.assertEqual(ContactEnquiry.objects.count(), 1)
@@ -599,11 +605,14 @@ class FrontendSeleniumTests(StaticLiveServerTestCase):
         from selenium.webdriver.common.by import By
 
         self.open_path(reverse("website:contact"))
-        self.driver.find_element(By.NAME, "name").send_keys("Bad Email")
-        email = self.driver.find_element(By.NAME, "email")
+        self.driver.find_element(By.CSS_SELECTOR, ".contact-form [name='name']").send_keys("Bad Email")
+        email = self.driver.find_element(By.CSS_SELECTOR, ".contact-form [name='email']")
         email.send_keys("not-an-email")
-        self.driver.find_element(By.NAME, "message").send_keys("Invalid email test.")
-        self.driver.find_element(By.CSS_SELECTOR, "button[type='submit']").click()
+        self.driver.find_element(By.CSS_SELECTOR, ".contact-form [name='message']").send_keys("Invalid email test.")
+        submit = self.driver.find_element(By.CSS_SELECTOR, ".contact-form button[type='submit']")
+        self.driver.execute_script("arguments[0].scrollIntoView({block: 'center'});", submit)
+        time.sleep(0.5)
+        submit.click()
 
         self.assertEqual(ContactEnquiry.objects.count(), 0)
         self.assertNotIn("submitted=1", self.driver.current_url)

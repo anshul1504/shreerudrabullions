@@ -1,0 +1,136 @@
+{% extends 'website/base.html' %}
+
+{% block title %}My Bookings | {% if site %}{{ site.site_name }}{% else %}Shree Rudra Bullion{% endif %}{% endblock %}
+
+{% block page_header %}
+{% include 'website/partials/page_header.html' with title="My Account" crumb="My Account" %}
+{% endblock %}
+
+{% block content %}
+<div class="sr-section sr-account">
+    <div class="container">
+
+        <div class="sr-account-guest" data-account="guest" hidden>
+            <div class="sr-empty sr-guest-card">
+                <i class="fa-regular fa-user"></i>
+                <h3>Login To Your Account</h3>
+                <p>Track your bookings and book gold and silver at live rates.</p>
+                <div class="sr-account-actions justify-content-center">
+                    <button type="button" class="btn-default btn-gold" data-auth-open="login">Login</button>
+                    <button type="button" class="btn-default" data-auth-open="signup">Create Account</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="sr-account-user" data-account="user" hidden>
+            <div class="sr-account-top">
+                <div>
+                    <span class="section-sub-title">My Account</span>
+                    <h2 data-account="hello">Hello</h2>
+                </div>
+                <div class="sr-account-actions">
+                    <a href="{% url 'website:bullion_rates' %}" class="btn-default">Book At Live Rate</a>
+                    <button type="button" class="btn-default btn-outline" data-account="logout">Logout</button>
+                </div>
+            </div>
+
+            <div class="sr-error" data-account="list-error" hidden></div>
+            <div class="sr-bookings" data-account="list">
+                <div class="sr-loading">Loading your bookings...</div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    var A = window.SRAuth;
+    var q = function (name) { return document.querySelector('[data-account="' + name + '"]'); };
+
+    function escapeHtml(text) {
+        var div = document.createElement("div");
+        div.textContent = text == null ? "" : String(text);
+        return div.innerHTML;
+    }
+
+    function showError(name, message) {
+        if (!q(name)) return;
+        var box = q(name);
+        box.textContent = message || "";
+        box.hidden = !message;
+    }
+
+    function render() {
+        var auth = A.get();
+        var loggedIn = A.isLoggedIn();
+        q("guest").hidden = loggedIn;
+        q("user").hidden = !loggedIn;
+        if (loggedIn) {
+            q("hello").textContent = "Hello, " + ((auth.user && auth.user.name) || "Customer");
+            loadBookings();
+        }
+    }
+
+    function loadBookings() {
+        showError("list-error", "");
+        A.request("bookings/", {auth: true}).then(function (data) {
+            var list = data.bookings || [];
+            if (!list.length) {
+                q("list").innerHTML = '<div class="sr-empty"><i class="fa-regular fa-calendar"></i><h3>No bookings yet</h3><p>Book gold or silver at the live rate. Your bookings will show here.</p></div>';
+                return;
+            }
+            q("list").innerHTML = list.map(function (b) {
+                var date = new Date(b.created_at);
+                return '<div class="sr-booking-item">' +
+                    '<div class="sr-booking-main">' +
+                        '<span class="sr-badge sr-' + escapeHtml(b.side) + '">' + escapeHtml(b.side_label) + '</span>' +
+                        '<h3>' + escapeHtml(b.rate_label) + '</h3>' +
+                        '<p>#' + b.id + ' &middot; ' + escapeHtml(date.toLocaleString("en-IN", {dateStyle: "medium", timeStyle: "short"})) + '</p>' +
+                        (b.admin_note ? '<p class="sr-admin-note"><i class="fa-solid fa-message"></i> ' + escapeHtml(b.admin_note) + '</p>' : '') +
+                    '</div>' +
+                    '<div class="sr-booking-figs">' +
+                        '<div><span>Quantity</span><strong>' + escapeHtml(A.grams(b.quantity_grams)) + '</strong></div>' +
+                        '<div><span>Rate / ' + escapeHtml(b.unit) + '</span><strong>' + escapeHtml(A.rupees(b.rate)) + '</strong></div>' +
+                        '<div><span>Amount</span><strong>' + escapeHtml(A.rupees(b.amount)) + '</strong></div>' +
+                    '</div>' +
+                    '<div class="sr-booking-status">' +
+                        '<span class="sr-status sr-status-' + escapeHtml(b.status) + '">' + escapeHtml(b.status_label) + '</span>' +
+                        (b.status === "pending" ? '<button type="button" class="sr-link-btn" data-cancel="' + b.id + '">Cancel</button>' : '') +
+                    '</div>' +
+                '</div>';
+            }).join("");
+        }).catch(function (err) {
+            if (err.needsLogin) {
+                A.logout();
+                render();
+                A.openLogin("Your session expired. Please login again.");
+                return;
+            }
+            q("list").innerHTML = "";
+            showError("list-error", err.message);
+        });
+    }
+
+    document.addEventListener("click", function (e) {
+        var btn = e.target.closest("[data-cancel]");
+        if (!btn) return;
+        if (!window.confirm("Cancel this booking?")) return;
+        btn.disabled = true;
+        A.request("bookings/" + btn.getAttribute("data-cancel") + "/cancel/", {method: "POST", auth: true})
+            .then(loadBookings)
+            .catch(function (err) { showError("list-error", err.message); btn.disabled = false; });
+    });
+
+    q("logout").addEventListener("click", function () { A.logout(); render(); });
+    document.addEventListener("sr:booking-created", loadBookings);
+    document.addEventListener("sr:auth-changed", render);
+
+    render();
+    if (!A.isLoggedIn() && A.openLogin) {
+        A.openLogin("Login to see your bookings.");
+    }
+})();
+</script>
+{% endblock %}

@@ -155,14 +155,34 @@ def _apply_product_filters(products, params):
         products = products.filter(purity__iexact=purity)
     if subcategory:
         products = products.filter(subcategory__slug=subcategory)
+    search = (params.get("q") or "").strip()
+    if search:
+        products = products.filter(
+            Q(title__icontains=search) | Q(description__icontains=search) | Q(category__title__icontains=search)
+        )
     return products
+
+
+PRODUCT_SORTS = {
+    "price_low": ("price", "id"),
+    "price_high": ("-price", "-id"),
+    "weight_high": ("-weight", "-id"),
+}
+
+
+SHOP_METAL_CHOICES = [("", "All"), ("gold", "Gold"), ("silver", "Silver"), ("diamond", "Diamond"), ("platinum", "Platinum"), ("other", "Other")]
+SHOP_PURITY_CHOICES = ["", "24K", "22K", "18K", "999"]
+
+
+def _sort_products(products, params):
+    return products.order_by(*PRODUCT_SORTS.get(params.get("sort"), ("-created_at", "-id")))
 
 def category_list(request):
     header = PageHeader.objects.filter(page="shop", is_active=True).first()
 
     products = Product.objects.filter(is_active=True)
 
-    products = _apply_product_filters(products, request.GET).order_by("-created_at", "-id")
+    products = _sort_products(_apply_product_filters(products, request.GET), request.GET)
     paginator = Paginator(products, 9)  # 9 products per page
     page_number = request.GET.get("page")
     page_obj = paginator.get_page(page_number)
@@ -178,6 +198,8 @@ def category_list(request):
         "categories": categories,
         "active_category": None,
         "subcategories": subcategories,
+        "metal_choices": SHOP_METAL_CHOICES,
+        "purity_choices": SHOP_PURITY_CHOICES,
         "page_obj": page_obj,
     })
 
@@ -598,8 +620,23 @@ def bullion_rates_data(request):
     return response
 
 
+def account(request):
+    # Login and bookings are handled in the browser through the /api/v1 endpoints.
+    return render(request, "website/account.html")
+
+
+FAQS = [
+    ("How often are the rates updated?", "Rates refresh automatically every few seconds from the live market, with our desk's pricing applied."),
+    ("How does booking at the live rate work?", "Tap Buy or Sell on any rate, enter the grams and lock the rate. Our desk confirms the booking and you are notified."),
+    ("How long is the rate locked?", "The rate stays locked for a short time shown on screen. If it runs out, lock the latest rate again."),
+    ("Do I need an account?", "You can see rates and products without an account. To book, create a free account with your mobile number. No approval is needed."),
+    ("Can I cancel a booking?", "Yes, you can cancel a booking from My Bookings while it is still pending."),
+    ("Is your jewellery hallmarked?", "Yes. Our gold jewellery is BIS hallmarked and the purity is shown on every product."),
+]
+
+
 def faq_page(request):
-    return render(request, "website/faq.html")
+    return render(request, "website/faq.html", {"faqs": FAQS})
 
 
 def privacy_policy(request):
@@ -616,7 +653,7 @@ def category_detail(request, slug):
     category = get_object_or_404(ProductCategory, slug=slug, is_active=True)
 
     products_qs = Product.objects.filter(category=category, is_active=True)
-    products_qs = _apply_product_filters(products_qs, request.GET).order_by("-created_at", "-id")
+    products_qs = _sort_products(_apply_product_filters(products_qs, request.GET), request.GET)
 
     paginator = Paginator(products_qs, 9)
     page_number = request.GET.get("page")
@@ -633,6 +670,8 @@ def category_detail(request, slug):
         "page_obj": page_obj,
         "categories": categories,
         "subcategories": subcategories,
+        "metal_choices": SHOP_METAL_CHOICES,
+        "purity_choices": SHOP_PURITY_CHOICES,
         "active_category": category,
     })
 

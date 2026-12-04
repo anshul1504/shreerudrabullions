@@ -1,0 +1,70 @@
+<div class="modal fade sr-booking-modal" id="srBookingModal" tabindex="-1" aria-labelledby="srBookingTitle" aria-hidden="true"
+     data-api="/api/v1/" data-account-url="{% url 'website:account' %}">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <button type="button" class="sr-modal-close" data-bs-dismiss="modal" aria-label="Close"><i class="fa-solid fa-xmark"></i></button>
+
+            <div class="sr-booking-head">
+                <span class="section-sub-title" data-bk="eyebrow">Book at live rate</span>
+                <h2 id="srBookingTitle" data-bk="title">Book Gold</h2>
+                <div class="sr-side-switch" role="tablist" data-bk="side-switch">
+                    <button type="button" data-side="buy" class="active">Buy</button>
+                    <button type="button" data-side="sell">Sell</button>
+                </div>
+            </div>
+
+            <div class="sr-booking-error" data-bk="error" hidden></div>
+
+            <!-- Step: quantity -->
+            <div class="sr-step" data-step="qty" hidden>
+                <div class="sr-rate-now">
+                    <span>Live <b data-bk="side-word">buy</b> rate</span>
+                    <strong data-bk="live-rate">-</strong>
+                    <small data-bk="unit">per 10 GM</small>
+                </div>
+                <form class="sr-form" data-bk="qty-form" novalidate>
+                    <label for="srQty">Quantity (grams)</label>
+                    <div class="sr-qty-row">
+                        <input type="number" id="srQty" class="form-control" name="quantity" min="0" step="0.001" required>
+                        <span>g</span>
+                    </div>
+                    <div class="sr-qty-presets" data-bk="presets"></div>
+                    <small class="sr-hint" data-bk="limits"></small>
+                    <div class="sr-estimate">Estimated amount <strong data-bk="estimate">-</strong></div>
+                    <button type="submit" class="btn-default btn-gold w-100">Lock Rate</button>
+                </form>
+            </div>
+
+            <!-- Step: locked quote -->
+            <div class="sr-step" data-step="quote" hidden>
+                <div class="sr-quote-card">
+                    <div class="sr-quote-timer">
+                        <i class="fa-regular fa-clock"></i> Rate locked for <b data-bk="countdown">120</b>s
+                    </div>
+                    <dl>
+                        <div><dt>Product</dt><dd data-bk="q-label">-</dd></div>
+                        <div><dt>Type</dt><dd data-bk="q-side">-</dd></div>
+                        <div><dt>Quantity</dt><dd data-bk="q-qty">-</dd></div>
+                        <div><dt>Rate</dt><dd data-bk="q-rate">-</dd></div>
+                        <div class="sr-quote-total"><dt>Total</dt><dd data-bk="q-amount">-</dd></div>
+                    </dl>
+                </div>
+                <form class="sr-form" data-bk="confirm-form" novalidate>
+                    <label for="srNote">Note for the desk (optional)</label>
+                    <textarea id="srNote" class="form-control" name="note" rows="2" maxlength="500" placeholder="Pickup time, delivery, etc."></textarea>
+                    <button type="submit" class="btn-default btn-gold w-100">Confirm Booking</button>
+                    <button type="button" class="sr-link-btn" data-bk="back">Change quantity</button>
+                </form>
+                <p class="sr-disclaimer">Your booking is a request. The desk confirms it and you will be notified.</p>
+            </div>
+
+            <!-- Step: done -->
+            <div class="sr-step sr-done" data-step="done" hidden>
+                <div class="sr-done-icon"><i class="fa-solid fa-check"></i></div>
+                <h3>Booking received</h3>
+                <p data-bk="done-text">The desk will confirm your booking shortly.</p>
+                <a href="{% url 'website:account' %}" class="btn-default">View My Bookings</a>
+            </div>
+        </div>
+    </div>
+</div>

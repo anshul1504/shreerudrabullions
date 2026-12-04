@@ -1,0 +1,30 @@
+{% extends 'website/base.html' %}
+
+{% block title %}FAQs | Shree Rudra Bullion{% endblock %}
+
+{% block page_header %}
+{% include 'website/partials/page_header.html' with title="FAQs" subtitle="Answers about live rates, bookings and jewellery." %}
+{% endblock %}
+
+{% block content %}
+<div class="page-faqs sr-section">
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-xl-9">
+                <div class="faq-accordion" id="faqPage">
+                    {% for q, a in faqs %}
+                    <div class="accordion-item wow fadeInUp">
+                        <h2 class="accordion-header" id="fh{{ forloop.counter }}">
+                            <button class="accordion-button{% if not forloop.first %} collapsed{% endif %}" type="button" data-bs-toggle="collapse" data-bs-target="#fc{{ forloop.counter }}" aria-expanded="{% if forloop.first %}true{% else %}false{% endif %}" aria-controls="fc{{ forloop.counter }}">{{ q }}</button>
+                        </h2>
+                        <div id="fc{{ forloop.counter }}" class="accordion-collapse collapse{% if forloop.first %} show{% endif %}" aria-labelledby="fh{{ forloop.counter }}" data-bs-parent="#faqPage">
+                            <div class="accordion-body"><p>{{ a }}</p></div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

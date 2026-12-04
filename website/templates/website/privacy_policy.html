@@ -1,18 +1,18 @@
 {% extends 'website/base.html' %}
 {% load static %}
 
-{% block content %}
-<main class="main legal-page privacy-policy-page">
-    <div class="container">
-        <div class="page-header page-header-big text-center"
-             {% if header and header.background_image %}style="background-image: url('{{ header.background_image.url }}')"{% endif %}>
-            <h1 class="page-title text-white">
-                {{ header.title|default:"Privacy Policy" }}
-                <span class="text-white">{{ header.subtitle|default:"How Shree Rudra Bullion & Jewels handles website and enquiry information." }}</span>
-            </h1>
-        </div>
-    </div>
+{% block title %}Privacy Policy | Shree Rudra Bullion{% endblock %}
 
+{% block page_header %}
+{% if header and header.background_image %}
+    {% include 'website/partials/page_header.html' with title=header.title|default:"Privacy Policy" subtitle=header.subtitle bg=header.background_image.url crumb="Privacy Policy" %}
+{% else %}
+    {% include 'website/partials/page_header.html' with title="Privacy Policy" subtitle="How Shree Rudra Bullion & Jewels handles website and enquiry information." %}
+{% endif %}
+{% endblock %}
+
+{% block content %}
+<main class="main legal-page privacy-policy-page sr-section">
     <div class="page-content">
         <div class="container">
             <article class="legal-content">
