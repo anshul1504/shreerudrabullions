@@ -254,6 +254,7 @@ private fun MainShell() {
                 composable("about") { AboutScreen(nav) }
                 composable("contact") { ContactScreen(nav) }
                 composable("chat") { ChatScreen(nav) }
+                composable("deleteAccount") { DeleteAccountScreen(nav) }
             }
         }
         Auth.request?.let { (reason, action) ->

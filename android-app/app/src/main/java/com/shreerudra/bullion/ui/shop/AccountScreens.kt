@@ -127,6 +127,13 @@ fun AccountScreen(nav: NavHostController) {
                 MenuGroup {
                     MenuRow(Icons.AutoMirrored.Filled.Logout, "Logout") { confirmLogout = true }
                 }
+                Text(
+                    "Delete Account",
+                    style = sans(12, Sr.Sell),
+                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                        .clickable { nav.navigate("deleteAccount") }
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                )
             }
             Text("Version ${BuildConfig.VERSION_NAME} · Developed by The Webfix", style = sans(11), modifier = Modifier.align(Alignment.CenterHorizontally))
         }
