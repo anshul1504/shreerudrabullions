@@ -573,14 +573,13 @@ fun RatesScreen() {
                     }
                 }
             }
-            Spacer(Modifier.height(8.dp))
-        if (!data?.marquee_bottom.isNullOrBlank()) {
-            Spacer(Modifier.height(6.dp))
-            RateMarquee(data?.marquee_bottom.orEmpty())
+            Text(data?.booking_notice?.takeIf { it.isNotBlank() } ?: "Tap a Buy / Sell rate to book. Desk confirmation required.",
+                style = sans(11, RateMuted), textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 10.dp))
         }
-        Text(data?.booking_notice?.takeIf { it.isNotBlank() } ?: "Tap a Buy / Sell rate to book. Desk confirmation required.",
-            style = sans(11, RateMuted), textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 10.dp))
+        // Stays pinned above the bottom menu while the rates scroll.
+        if (!data?.marquee_bottom.isNullOrBlank()) {
+            RateMarquee(data?.marquee_bottom.orEmpty())
         }
     }
     }
