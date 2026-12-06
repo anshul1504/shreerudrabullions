@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -103,7 +104,7 @@ class RatesState {
     private val last = mutableMapOf<String, Double>()
 
     fun update(response: LiveRatesResponse) {
-        response.rows.forEach { row ->
+        (response.rows + futureRows(response)).forEach { row ->
             listOf("buy" to row.buy, "sell" to row.sell).forEach { (side, value) ->
                 val key = "${row.key}:$side"
                 val now = value.replace(",", "").toDoubleOrNull() ?: return@forEach
@@ -138,6 +139,15 @@ fun rememberLiveRates(): RatesState {
         }
     }
     return state
+}
+
+/** Gold and Silver futures shown as rate rows, so they look and move like the main rates. */
+fun futureRows(data: LiveRatesResponse?): List<RateRow> {
+    val f = data?.market_base_rates ?: return emptyList()
+    return listOf(
+        RateRow("future_gold", "GOLD FUTURE", "10 GM", f.gold_buy, f.gold_sell),
+        RateRow("future_silver", "SILVER FUTURE", "1 KG", f.silver_buy, f.silver_sell),
+    )
 }
 
 fun ratePrice(value: String): String = if (value.isBlank()) "—" else "₹ ${value.replace(",", "")}"
@@ -537,49 +547,41 @@ fun RatesScreen() {
         }
         RateMarquee(data?.marquee_top.orEmpty())
         Spacer(Modifier.height(8.dp))
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 10.dp)) {
-            // Cap row height for a small catalogue; compress only when all rates need the space.
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
             val rows = data?.rows.orEmpty()
-            val tableHeight = minOf(maxHeight, 40.dp + 80.dp * rows.size.coerceAtLeast(1))
-            Column(Modifier.fillMaxWidth().height(tableHeight).clip(RoundedCornerShape(6.dp)).border(1.dp, RateGridLine, RoundedCornerShape(6.dp))) {
-            Row(Modifier.fillMaxWidth().background(Sr.Night).rateTableLines().padding(vertical = 9.dp)) {
-                Text("PRODUCT / UNIT", style = sans(10, Sr.Gold, FontWeight.SemiBold), modifier = Modifier.weight(0.46f).padding(start = 9.dp))
-                Text("BUY", style = sans(11, Sr.Gold, FontWeight.SemiBold), textAlign = TextAlign.Center, modifier = Modifier.weight(0.27f))
-                Text("SELL", style = sans(11, Sr.Gold, FontWeight.SemiBold), textAlign = TextAlign.Center, modifier = Modifier.weight(0.27f))
-            }
-            if (data == null) {
-                if (rates.error.isNotBlank()) ErrorBox(rates.error, Modifier.padding(12.dp)) else Loading()
-            }
-            if (data != null && rows.isEmpty()) {
-                Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                    Text("No rates available right now", style = sans(12, RateMuted))
+            RateTable("PRODUCT / UNIT") {
+                if (data == null) {
+                    if (rates.error.isNotBlank()) ErrorBox(rates.error, Modifier.padding(12.dp)) else Loading()
+                }
+                if (data != null && rows.isEmpty()) {
+                    Box(Modifier.fillMaxWidth().height(RateRowHeight), contentAlignment = Alignment.Center) {
+                        Text("No rates available right now", style = sans(12, RateMuted))
+                    }
+                }
+                rows.forEachIndexed { index, row ->
+                    CompactRateRow(row, rates, Modifier.height(RateRowHeight).background(if (index % 2 == 0) Sr.Surface else Sr.Cream)) { side ->
+                        Auth.require("Login or create a free account to book ${row.label}.") { booking = row to side }
+                    }
                 }
             }
-            rows.forEachIndexed { index, row ->
-                CompactRateRow(row, rates, Modifier.weight(1f).background(if (index % 2 == 0) Sr.Surface else Sr.Cream)) { side ->
-                    Auth.require("Login or create a free account to book ${row.label}.") { booking = row to side }
+            val futures = futureRows(data)
+            if (futures.isNotEmpty()) {
+                Spacer(Modifier.height(10.dp))
+                RateTable("FUTURES / UNIT") {
+                    futures.forEachIndexed { index, row ->
+                        CompactRateRow(row, rates, Modifier.height(RateRowHeight).background(if (index % 2 == 0) Sr.Surface else Sr.Cream), bookable = false) {}
+                    }
                 }
             }
-        }
-        }
-        Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp).padding(top = 8.dp)
-            .clip(RoundedCornerShape(6.dp)).background(Sr.Surface).border(1.dp, RateGridLine, RoundedCornerShape(6.dp))) {
-            Row(Modifier.fillMaxWidth().background(Sr.Cream).rateTableLines().padding(vertical = 5.dp)) {
-                Text("FUTURES", style = sans(10, Sr.Text, FontWeight.SemiBold), modifier = Modifier.weight(0.46f).padding(start = 8.dp))
-                Text("BUY", style = sans(10, Sr.Text, FontWeight.SemiBold), textAlign = TextAlign.Center, modifier = Modifier.weight(0.27f))
-                Text("SELL", style = sans(10, Sr.Text, FontWeight.SemiBold), textAlign = TextAlign.Center, modifier = Modifier.weight(0.27f))
-            }
-            val futures = data?.market_base_rates
-            FutureRateRow("Gold Future", "10 GM", futures?.gold_buy.orEmpty(), futures?.gold_sell.orEmpty())
-            FutureRateRow("Silver Future", "1 KG", futures?.silver_buy.orEmpty(), futures?.silver_sell.orEmpty())
-        }
+            Spacer(Modifier.height(8.dp))
         if (!data?.marquee_bottom.isNullOrBlank()) {
             Spacer(Modifier.height(6.dp))
             RateMarquee(data?.marquee_bottom.orEmpty())
         }
         Text(data?.booking_notice?.takeIf { it.isNotBlank() } ?: "Tap a Buy / Sell rate to book. Desk confirmation required.",
-            style = sans(9, RateMuted), textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 7.dp))
+            style = sans(11, RateMuted), textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 10.dp))
+        }
     }
     }
     booking?.let { (row, side) -> BookingSheet(row, side, rates) { booking = null } }
@@ -605,6 +607,20 @@ private fun RateMarquee(text: String) {
     }
 }
 
+private val RateRowHeight = 66.dp
+
+@Composable
+private fun RateTable(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp).clip(RoundedCornerShape(6.dp)).border(1.dp, RateGridLine, RoundedCornerShape(6.dp))) {
+        Row(Modifier.fillMaxWidth().background(Sr.Night).rateTableLines().padding(vertical = 9.dp)) {
+            Text(title, style = sans(10, Sr.Gold, FontWeight.SemiBold), modifier = Modifier.weight(0.46f).padding(start = 9.dp))
+            Text("BUY", style = sans(11, Sr.Gold, FontWeight.SemiBold), textAlign = TextAlign.Center, modifier = Modifier.weight(0.27f))
+            Text("SELL", style = sans(11, Sr.Gold, FontWeight.SemiBold), textAlign = TextAlign.Center, modifier = Modifier.weight(0.27f))
+        }
+        content()
+    }
+}
+
 private val RateGridLine get() = if (Appearance.dark) Color(0xFF383838) else Color(0xFFD8DADF)
 private val RateMuted get() = Sr.Text
 
@@ -615,18 +631,6 @@ private fun Modifier.rateTableLines(): Modifier = drawBehind {
     listOf(0.46f, 0.73f).forEach { fraction ->
         val x = size.width * fraction
         drawLine(RateGridLine, Offset(x, 0f), Offset(x, size.height), stroke)
-    }
-}
-
-@Composable
-private fun FutureRateRow(label: String, unit: String, buy: String, sell: String) {
-    Row(Modifier.fillMaxWidth().rateTableLines().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(0.46f).padding(horizontal = 8.dp)) {
-            Text(label, style = sans(11, Sr.Black, FontWeight.SemiBold), maxLines = 1)
-            Text(unit, style = sans(9, Sr.Text), maxLines = 1)
-        }
-        Text(ratePrice(buy), style = sans(13, Sr.Black, FontWeight.SemiBold), maxLines = 1, textAlign = TextAlign.Center, modifier = Modifier.weight(0.27f))
-        Text(ratePrice(sell), style = sans(13, Sr.Black, FontWeight.SemiBold), maxLines = 1, textAlign = TextAlign.Center, modifier = Modifier.weight(0.27f))
     }
 }
 
@@ -661,7 +665,7 @@ private fun MarketTile(label: String, value: String, modifier: Modifier) {
 }
 
 @Composable
-private fun CompactRateRow(row: RateRow, rates: RatesState, modifier: Modifier, onBook: (String) -> Unit) {
+private fun CompactRateRow(row: RateRow, rates: RatesState, modifier: Modifier, bookable: Boolean = true, onBook: (String) -> Unit) {
     Row(modifier.fillMaxWidth().rateTableLines(), verticalAlignment = Alignment.CenterVertically) {
         BoxWithConstraints(Modifier.weight(0.46f).padding(horizontal = 8.dp)) {
             val compact = maxHeight < 48.dp
@@ -672,7 +676,7 @@ private fun CompactRateRow(row: RateRow, rates: RatesState, modifier: Modifier, 
         }
         listOf("buy" to row.buy, "sell" to row.sell).forEach { (side, value) ->
             val move = rates.moves["${row.key}:$side"]
-            val bookingOpen = rates.data?.let { if (side == "buy") it.buy_booking_open else it.sell_booking_open } ?: false
+            val bookingOpen = bookable && (rates.data?.let { if (side == "buy") it.buy_booking_open else it.sell_booking_open } ?: false)
             BoxWithConstraints(
                 Modifier.weight(0.27f).fillMaxSize()
                     .semantics { contentDescription = "${side.replaceFirstChar { it.uppercase() }} ${row.label}, ${value.ifBlank { "unavailable" }}" }
@@ -684,7 +688,7 @@ private fun CompactRateRow(row: RateRow, rates: RatesState, modifier: Modifier, 
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(value.replace(",", "").ifBlank { "-" }, style = sans(if (compact) 14 else 17, if (move == null || move == 0) Sr.Black else Color.White, FontWeight.SemiBold).copy(lineHeight = if (compact) 18.sp else 24.sp),
                         maxLines = 1, modifier = Modifier.clip(RoundedCornerShape(3.dp)).background(movementColor).padding(horizontal = 4.dp, vertical = if (compact) 1.dp else 2.dp))
-                    Text(if (!bookingOpen) "CLOSED" else when (move) { 1 -> "▲ UP"; -1 -> "▼ DOWN"; else -> "—" },
+                    Text(if (bookable && !bookingOpen) "CLOSED" else when (move) { 1 -> "▲ UP"; -1 -> "▼ DOWN"; else -> "—" },
                         style = sans(if (compact) 8 else 9, when (move) { 1 -> Color(0xFF15803D); -1 -> Color(0xFFB91C1C); else -> RateMuted }, FontWeight.Medium).copy(lineHeight = if (compact) 10.sp else 12.sp), maxLines = 1)
                 }
             }
