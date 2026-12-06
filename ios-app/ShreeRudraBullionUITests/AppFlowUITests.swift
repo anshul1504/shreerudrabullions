@@ -1,8 +1,8 @@
 import XCTest
 
-/// End-to-end smoke test through every screen.
+/// Smoke test of the guest flow and the login popup.
 ///
-/// The signed-in part needs an approved account. Pass it through the environment, e.g.
+/// The signed-in part needs an account. Pass it through the environment, e.g.
 ///   TEST_RUNNER_SR_MOBILE=98xxxxxxxx TEST_RUNNER_SR_PASSWORD=... xcodebuild test ...
 /// Set TEST_RUNNER_SR_SCREENSHOT_DIR to also write each screen as a PNG.
 final class AppFlowUITests: XCTestCase {
@@ -24,148 +24,97 @@ final class AppFlowUITests: XCTestCase {
         app.launch()
     }
 
-    func testAuthScreens() {
-        let signIn = app.buttons["SIGN IN"]
-        XCTAssertTrue(signIn.waitForExistence(timeout: 10))
-        dismissSystemAlert()
-        capture("01-welcome")
-
-        app.buttons["SIGN UP"].tap()
-        XCTAssertTrue(app.buttons["Send Request"].waitForExistence(timeout: 3))
-        capture("02-signup")
-        app.buttons["Send Request"].tap()
-        XCTAssertTrue(app.staticTexts["Enter your full name."].waitForExistence(timeout: 2))
-        capture("03-signup-validation")
-
-        app.buttons["Back"].firstMatch.tap()
-        signIn.tap()
-        XCTAssertTrue(app.buttons["Forgot password?"].waitForExistence(timeout: 3))
-        capture("04-login")
-        app.buttons["Forgot password?"].tap()
-        XCTAssertTrue(app.buttons["Reset Password"].waitForExistence(timeout: 3))
-        capture("05-forgot-password")
+    private func snap(_ name: String) {
+        guard let dir = env["SR_SCREENSHOT_DIR"] else { return }
+        try? app.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: dir).appendingPathComponent("\(name).png"))
     }
 
-    func testSignedInFlow() throws {
+    /// Guests reach every tab without logging in, and booking asks for a login.
+    func testGuestBrowsingAndLoginPopup() {
+        XCTAssertTrue(app.staticTexts["Live Market"].waitForExistence(timeout: 8))
+        snap("01-home")
+
+        app.buttons["Live Rates"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["PRODUCT / UNIT"].waitForExistence(timeout: 5))
+        snap("02-rates")
+
+        app.buttons["Shop"].firstMatch.tap()
+        XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 5))
+        snap("03-shop")
+
+        app.buttons["Cart"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["My Cart"].waitForExistence(timeout: 3))
+
+        app.buttons["Account"].firstMatch.tap()
+        let login = app.buttons["Login / Create Account"]
+        XCTAssertTrue(login.waitForExistence(timeout: 3))
+        snap("04-account")
+        login.tap()
+
+        let submit = app.buttons["auth-submit"]
+        XCTAssertTrue(app.staticTexts["Welcome Back"].waitForExistence(timeout: 3))
+        submit.tap()
+        XCTAssertTrue(app.staticTexts["Enter a valid 10 digit mobile number."].waitForExistence(timeout: 2))
+        app.buttons["Create account"].tap()
+        XCTAssertTrue(app.staticTexts["Create Your Account"].waitForExistence(timeout: 2))
+        snap("05-signup")
+    }
+
+    func testAccountMenuOpensScreens() {
+        XCTAssertTrue(app.buttons["Account"].firstMatch.waitForExistence(timeout: 8))
+        app.buttons["Account"].firstMatch.tap()
+        app.buttons["About Us"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Back"].firstMatch.waitForExistence(timeout: 5))
+        app.buttons["Back"].firstMatch.tap()
+        app.buttons["My Orders"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Welcome Back"].waitForExistence(timeout: 5))
+    }
+
+    /// Logs in with a real account (skipped unless one is supplied) and opens the account lists.
+    func testSignedInScreens() throws {
         guard let mobile = env["SR_MOBILE"], let password = env["SR_PASSWORD"] else {
             throw XCTSkip("Set TEST_RUNNER_SR_MOBILE and TEST_RUNNER_SR_PASSWORD to run the signed-in flow.")
         }
-        let signIn = app.buttons["SIGN IN"]
-        XCTAssertTrue(signIn.waitForExistence(timeout: 10))
-        dismissSystemAlert()
-        signIn.tap()
-
-        let mobileField = app.textFields.firstMatch
+        XCTAssertTrue(app.buttons["Account"].firstMatch.waitForExistence(timeout: 8))
+        app.buttons["Account"].firstMatch.tap()
+        app.buttons["Login / Create Account"].tap()
+        let mobileField = app.textFields["Mobile number"]
         XCTAssertTrue(mobileField.waitForExistence(timeout: 3))
         mobileField.tap()
         mobileField.typeText(mobile)
-        let passwordField = app.secureTextFields.firstMatch
+        let passwordField = app.secureTextFields["Password"]
         passwordField.tap()
         passwordField.typeText(password)
-        // Close the keyboard (and its password autofill bar) before tapping Sign in.
-        if app.keyboards.buttons["return"].isHittable {
-            app.keyboards.buttons["return"].tap()
-        }
-        app.buttons["Sign in"].tap()
-
-        // After sign-in the simulator may show a "Save Password?" sheet. It runs in a system
-        // process that hides the app from queries, so tap where its "Not Now" button sits until
-        // the dashboard shows. On the dashboard that spot is just a rate row.
-        let liveRates = app.staticTexts["Live Rates"]
-        for _ in 0..<8 where !liveRates.waitForExistence(timeout: 4) {
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.32, dy: 0.625)).tap()
-        }
-        XCTAssertTrue(liveRates.exists)
-        XCTAssertTrue(app.staticTexts["Buy"].waitForExistence(timeout: 10))
-        sleep(6)
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.32, dy: 0.625)).tap()
+        app.buttons["auth-submit"].tap()
+        XCTAssertTrue(app.staticTexts["Logout"].waitForExistence(timeout: 10))
+        // iOS may offer to save the password; dismiss it so it does not cover the screen.
+        // iOS offers to save the password a moment after login; it blocks taps until answered.
         sleep(2)
-        capture("10-live-rates")
-
-        // Home and Products can be switched off from the Django admin.
-        if hasTab("Home") {
-            tab("Home")
-            XCTAssertTrue(app.staticTexts["WHY CHOOSE US"].waitForExistence(timeout: 10))
-            sleep(2)
-            capture("11-home")
-            app.swipeUp()
-            app.swipeUp()
-            capture("12-home-products")
-            app.swipeUp()
-            app.swipeUp()
-            capture("13-home-footer")
-        }
-
-        if hasTab("Products") {
-            tab("Products")
-            XCTAssertTrue(app.staticTexts["Product Inventory"].waitForExistence(timeout: 10))
-            sleep(2)
-            capture("20-products")
-            app.buttons["Filter"].tap()
-            XCTAssertTrue(app.staticTexts["Filters"].waitForExistence(timeout: 3))
-            capture("21-products-filters")
-            app.buttons["Apply"].tap()
-
-            let productCard = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Rs.'")).firstMatch
-            if productCard.waitForExistence(timeout: 5) {
-                productCard.tap()
-                XCTAssertTrue(app.buttons["Back to Products"].waitForExistence(timeout: 5))
-                sleep(2)
-                capture("22-product-detail")
-                app.swipeUp()
-                capture("23-product-detail-bottom")
-            }
-        }
-
-        tab("About")
-        XCTAssertTrue(app.staticTexts["ABOUT US"].waitForExistence(timeout: 10))
-        sleep(2)
-        capture("30-about")
-
-        tab("Profile")
-        XCTAssertTrue(app.buttons["Edit Profile"].waitForExistence(timeout: 5))
-        capture("40-profile")
-        for (row, name) in [("Edit Profile", "41-edit-profile"), ("Help & Support", "42-support"), ("Delete Account", "43-delete-account")] {
-            app.buttons[row].tap()
+        let notNow = app.buttons["Not Now"]
+        if notNow.waitForExistence(timeout: 4) {
+            notNow.tap()
             sleep(1)
-            capture(name)
-            app.buttons["Back"].firstMatch.tap()
         }
+        snap("06-signed-in")
 
-        app.buttons["Logout"].tap()
-        XCTAssertTrue(app.alerts["Logout?"].waitForExistence(timeout: 3))
-        capture("44-logout-dialog")
-        app.alerts["Logout?"].buttons["Yes"].tap()
-        XCTAssertTrue(app.staticTexts["Sign in required"].waitForExistence(timeout: 5))
-        capture("45-signed-out")
-    }
+        app.buttons["My Orders"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Back"].firstMatch.waitForExistence(timeout: 5))
+        snap("07-orders")
+        app.buttons["Back"].firstMatch.tap()
 
-    private func hasTab(_ label: String) -> Bool {
-        app.buttons[label].firstMatch.waitForExistence(timeout: 3)
-    }
+        let bookings = app.buttons["Rate Bookings"].firstMatch
+        XCTAssertTrue(bookings.waitForExistence(timeout: 5))
+        bookings.tap()
+        XCTAssertTrue(app.buttons["Back"].firstMatch.waitForExistence(timeout: 5))
+        snap("08-bookings")
+        app.buttons["Back"].firstMatch.tap()
 
-    private func tab(_ label: String) {
-        let button = app.buttons[label].firstMatch
-        XCTAssertTrue(button.waitForExistence(timeout: 5), "Missing tab \(label)")
-        button.tap()
-    }
-
-    private func dismissSystemAlert() {
-        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        let allow = springboard.buttons["Allow"]
-        if allow.waitForExistence(timeout: 2) {
-            allow.tap()
-        }
-    }
-
-    private func capture(_ name: String) {
-        let screenshot = app.screenshot()
-        let attachment = XCTAttachment(screenshot: screenshot)
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        add(attachment)
-        if let directory = env["SR_SCREENSHOT_DIR"] {
-            try? screenshot.pngRepresentation.write(to: URL(fileURLWithPath: directory).appendingPathComponent("\(name).png"))
-        }
+        // Relaunch without resetting: the saved login must survive a restart.
+        app.terminate()
+        app.launchArguments = []
+        app.launch()
+        XCTAssertTrue(app.buttons["Account"].firstMatch.waitForExistence(timeout: 8))
+        app.buttons["Account"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Logout"].waitForExistence(timeout: 5))
     }
 }

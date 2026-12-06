@@ -49,13 +49,15 @@ final class APIClient {
         authorized: Bool = true
     ) async throws -> T {
         var request = try makeRequest(path, method: method, query: query, body: body)
-        if authorized {
+        // Guests browse without a token; the header is only sent once someone has signed in.
+        let sendsToken = authorized && SessionStore.shared.isLoggedIn
+        if sendsToken {
             request.setValue(SessionStore.shared.authorization, forHTTPHeaderField: "Authorization")
         }
 
         var (data, status) = try await perform(request)
 
-        if status == 401 && authorized {
+        if status == 401 && sendsToken {
             let sentToken = request.value(forHTTPHeaderField: "Authorization")
             let refreshed: Bool
             if sentToken != SessionStore.shared.authorization && SessionStore.shared.isLoggedIn {
@@ -78,7 +80,8 @@ final class APIClient {
             throw APIError.http(status: status, body: data)
         }
         do {
-            return try decoder.decode(T.self, from: data)
+            // 204 No Content (e.g. deleting an address) decodes as an empty object.
+            return try decoder.decode(T.self, from: data.isEmpty ? Data("{}".utf8) : data)
         } catch {
             throw APIError.decoding(error)
         }

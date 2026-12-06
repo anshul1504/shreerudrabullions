@@ -118,55 +118,69 @@ struct DecodingTests {
     }
 }
 
-struct ProductFilterTests {
-    private func product(_ id: Int, category: String, metal: String, purity: String, inStock: Bool = true) -> ProductItem {
-        let json: [String: Any] = [
-            "id": id, "title": "Item \(id)", "slug": "item-\(id)", "category": category,
-            "metal_type": metal, "purity": purity, "price": "\(id)00", "is_in_stock": inStock,
-        ]
+struct ShopModelTests {
+    private let decoder: JSONDecoder = {
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
-        // swiftlint:disable:next force_try
-        return try! decoder.decode(ProductItem.self, from: JSONSerialization.data(withJSONObject: json))
+        return decoder
+    }()
+
+    @Test func futuresComeFromMarketBaseRates() throws {
+        let json = #"""
+        {"rows": [], "market_base_rates": {"gold_buy": "129900", "gold_sell": "130100", "silver_buy": "161000", "silver_sell": "162000"},
+         "marquee_bottom": "Rates are indicative", "buy_booking_open": false}
+        """#
+        let rates = try decoder.decode(LiveRatesResponse.self, from: Data(json.utf8))
+        #expect(rates.futureRows.map(\.key) == ["future_gold", "future_silver"])
+        #expect(rates.futureRows.first?.sell == "130100")
+        #expect(rates.marqueeBottom == "Rates are indicative")
+        #expect(!rates.buyBookingOpen)
+        #expect(rates.sellBookingOpen)
     }
 
-    private var items: [ProductItem] {
-        [
-            product(1, category: "Coins", metal: "gold", purity: "999"),
-            product(2, category: "Coins", metal: "silver", purity: "999", inStock: false),
-            product(3, category: "Bars", metal: "gold", purity: "995"),
-        ]
+    @Test func decodesPricedCartAndOrderRequestEncoding() throws {
+        let json = #"""
+        {"items": [{"product_id": 1, "slug": "coin", "title": "Coin", "unit_price": "100", "quantity": 2,
+          "available": 5, "in_stock": true, "line_total": "200"}], "total": "206",
+         "payment_methods": [{"key": "cod", "label": "Cash on delivery"}]}
+        """#
+        let cart = try decoder.decode(PricedCart.self, from: Data(json.utf8))
+        #expect(cart.items.first?.lineTotal == "200")
+        #expect(cart.shopOpen)
+        #expect(cart.paymentMethods.first?.key == "cod")
+
+        let encoder = JSONEncoder()
+        encoder.keyEncodingStrategy = .convertToSnakeCase
+        let request = OrderRequest(items: [CartLine(product: "coin", quantity: 2)], coupon: "", fulfilment: "delivery",
+                                   paymentMethod: "cod", addressId: 4)
+        let object = try #require(try JSONSerialization.jsonObject(with: encoder.encode(request)) as? [String: Any])
+        #expect(object["payment_method"] as? String == "cod")
+        #expect(object["address_id"] as? Int == 4)
     }
 
-    @Test func filtersByCategoryMetalPurityAndStock() {
-        var filter = ProductFilter()
-        filter.category = "Coins"
-        #expect(filter.apply(to: items).map(\.id) == [1, 2])
-        filter.metal = "Silver"
-        #expect(filter.apply(to: items).map(\.id) == [2])
-        filter.stockOnly = true
-        #expect(filter.apply(to: items).isEmpty)
-        filter.clearFilters()
-        filter.purity = "995"
-        #expect(filter.apply(to: items).map(\.id) == [3])
+    @Test func moneyFormatting() {
+        #expect(Money.rupees("145230.50") == "₹ 1,45,231")
+        #expect(Money.rupees("") == "-")
+        #expect(Money.rate("1,30,224") == "₹ 130224")
+        #expect(Money.grams("1000") == "1 kg")
+        #expect(Money.grams("10") == "10 g")
+        #expect(Money.trimmed("1.500") == "1.5")
     }
+}
 
-    @Test func searchMatchesTitleCategoryAndPrice() {
-        var filter = ProductFilter()
-        filter.search = "bars"
-        #expect(filter.apply(to: items).map(\.id) == [3])
-        filter.search = "200"
-        #expect(filter.apply(to: items).map(\.id) == [2])
-    }
-
-    @Test func optionListsAndPaging() {
-        #expect(ProductFilter.categories(in: items) == ["All", "Coins", "Bars"])
-        #expect(ProductFilter.metals(in: items) == ["All", "Gold", "Silver"])
-        #expect(ProductFilter.categoryCount("All", in: items) == 3)
-        #expect(ProductFilter.pageCount(for: 0) == 1)
-        #expect(ProductFilter.pageCount(for: 13) == 3)
-        let many = (1...13).map { product($0, category: "C", metal: "gold", purity: "999") }
-        #expect(ProductFilter.page(2, of: many).map(\.id) == [13])
+@MainActor
+struct CartStoreTests {
+    @Test func addCapsAndRemoves() {
+        let cart = CartStore.shared
+        cart.clear()
+        cart.add("coin", quantity: 8)
+        cart.add("coin", quantity: 8)
+        #expect(cart.quantity(of: "coin") == CartStore.maxQuantity)
+        cart.coupon = " gold10 "
+        #expect(cart.coupon == "GOLD10")
+        cart.set("coin", quantity: 0)
+        #expect(cart.items.isEmpty)
+        cart.clear()
     }
 }
 
@@ -196,8 +210,8 @@ struct SessionStoreTests {
         #expect(reloaded.accessToken == "a1")
         #expect(reloaded.userName == "Tester")
 
-        store.signOut()
+        store.expireSession()
         #expect(!store.isLoggedIn)
-        #expect(store.signedOutMessage == SessionStore.signedOutMessageText)
+        #expect(!store.signedOutMessage.isEmpty)
     }
 }

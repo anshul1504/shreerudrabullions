@@ -83,9 +83,11 @@ final class SessionStore {
         signedOutMessage = Self.signedOutMessageText
     }
 
+    /// The server rejected the saved login: drop it and keep browsing as a guest.
     func expireSession() {
         guard isLoggedIn else { return }
-        signOut()
+        clear()
+        signedOutMessage = "Your session has expired. Please login again."
     }
 
     func clear() {

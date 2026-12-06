@@ -83,11 +83,13 @@ enum ExternalLinks {
         UIApplication.shared.open(url)
     }
 
-    static func whatsApp(_ phone: String) {
+    static func whatsApp(_ phone: String, text: String = "") {
         let digits = phone.onlyDigits
         guard !digits.isEmpty else { return }
         let number = digits.count == 10 ? "91\(digits)" : digits
-        guard let url = URL(string: "https://wa.me/\(number)") else { return }
+        var components = URLComponents(string: "https://wa.me/\(number)")
+        if !text.isEmpty { components?.queryItems = [URLQueryItem(name: "text", value: text)] }
+        guard let url = components?.url else { return }
         UIApplication.shared.open(url)
     }
 

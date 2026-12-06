@@ -1,489 +1,412 @@
 import SwiftUI
 
-// Shared building blocks, matching the composables at the bottom of ShreeRudraApp.kt.
+// Building blocks matching the Android Compose components (GoldButton, Chip, Card, ...).
 
-struct Panel<Content: View>: View {
-    var padding: CGFloat = 22
-    @ViewBuilder var content: Content
+/// Text that follows the Hindi/English choice. Use plain Text for product names and admin text.
+struct L: View {
+    let value: String
+    init(_ value: String) { self.value = value }
+    var body: some View { Text(T(value)) }
+}
+
+struct Eyebrow: View {
+    let text: String
+    var color: Color = Sr.goldDeep
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            content
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(padding)
-        .background(RoundedRectangle(cornerRadius: 18).fill(Color.white).shadow(color: .black.opacity(0.05), radius: 2, y: 1))
+        Text(T(text).uppercased())
+            .font(.sr(11, .bold))
+            .tracking(1.2)
+            .foregroundStyle(color)
     }
 }
 
-struct BorderedCard<Content: View>: View {
-    var cornerRadius: CGFloat = 22
-    var padding: CGFloat = 16
-    var shadow = false
-    @ViewBuilder var content: Content
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            content
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(padding)
-        .background(RoundedRectangle(cornerRadius: cornerRadius).fill(Color.white).shadow(color: .black.opacity(shadow ? 0.06 : 0), radius: 3, y: 1))
-        .overlay(RoundedRectangle(cornerRadius: cornerRadius).stroke(Color.line.opacity(0.55), lineWidth: 1))
-    }
-}
-
-struct SectionTitle: View {
+struct SectionHeader: View {
     let eyebrow: String
     let title: String
+    var action: String?
+    var onAction: () -> Void = {}
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(eyebrow.uppercased())
-                .font(.poppins(13, .bold))
-                .foregroundStyle(Color.gold)
-            Text(title)
-                .font(.poppins(24, .bold))
-                .foregroundStyle(Color.dark)
+        HStack(alignment: .bottom) {
+            VStack(alignment: .leading, spacing: 4) {
+                Eyebrow(text: eyebrow)
+                Text(T(title)).font(.sr(21, .semibold)).foregroundStyle(Sr.black)
+            }
+            Spacer()
+            if let action {
+                Button(T(action), action: onAction)
+                    .font(.sr(13, .bold))
+                    .foregroundStyle(Sr.goldDeep)
+            }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.bottom, 14)
     }
 }
 
-struct AppField: View {
+struct GoldButton: View {
+    let title: String
+    var icon: String?
+    var loading = false
+    var enabled = true
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            ZStack {
+                if loading {
+                    ProgressView().tint(Sr.night)
+                } else {
+                    HStack(spacing: 8) {
+                        if let icon { Image(systemName: icon).font(.system(size: 15, weight: .semibold)) }
+                        Text(T(title)).font(.sr(14, .semibold)).multilineTextAlignment(.center)
+                    }
+                }
+            }
+            .foregroundStyle(Sr.night)
+            .frame(maxWidth: .infinity, minHeight: 52)
+            .padding(.horizontal, 12)
+            .background(enabled ? Sr.goldButton : Sr.goldButtonDisabled, in: RoundedRectangle(cornerRadius: 12))
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled || loading)
+    }
+}
+
+struct DarkButton: View {
+    let title: String
+    var icon: String?
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                if let icon { Image(systemName: icon).font(.system(size: 15, weight: .semibold)) }
+                Text(T(title)).font(.sr(14, .semibold))
+            }
+            .foregroundStyle(Sr.gold)
+            .frame(maxWidth: .infinity, minHeight: 52)
+            .background(Sr.night, in: RoundedRectangle(cornerRadius: 12))
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+struct LineButton: View {
+    let title: String
+    var color: Color = Sr.black
+    var fill = true
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(T(title))
+                .font(.sr(14, .semibold))
+                .foregroundStyle(color)
+                .padding(.horizontal, 18)
+                .frame(maxWidth: fill ? .infinity : nil, minHeight: 52)
+                .overlay(RoundedRectangle(cornerRadius: 12).stroke(color.opacity(0.4), lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+struct SrField: View {
     let label: String
     @Binding var text: String
-    var isSecure = false
-    var error = ""
+    var secure = false
     var keyboard: UIKeyboardType = .default
-    var contentType: UITextContentType?
-    var capitalization: TextInputAutocapitalization = .sentences
     var multiline = false
-    var prefix: String?
-
-    @State private var revealed = false
-    @FocusState private var focused: Bool
+    var capitalization: TextInputAutocapitalization = .sentences
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(label)
-                .font(.poppins(13, .bold))
-                .foregroundStyle(error.isEmpty ? (focused ? Color.gold : Color.muted) : Color.sellRed)
-            HStack(spacing: 8) {
-                if let prefix {
-                    Text(prefix)
-                        .font(.poppins(16, .bold))
-                        .foregroundStyle(Color.dark)
-                }
-                input
-                    .font(.poppins(16))
-                    .foregroundStyle(Color.dark)
-                    .keyboardType(keyboard)
-                    .textContentType(contentType)
-                    .textInputAutocapitalization(isSecure ? .never : capitalization)
-                    .autocorrectionDisabled(isSecure || keyboard != .default)
-                    .focused($focused)
-                if isSecure {
-                    Button(revealed ? "Hide" : "Show") { revealed.toggle() }
-                        .font(.poppins(13, .bold))
-                        .foregroundStyle(Color.gold)
-                }
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, multiline ? 12 : 0)
-            .frame(minHeight: 54)
-            .background(Color.white, in: RoundedRectangle(cornerRadius: 12))
-            .overlay(
-                RoundedRectangle(cornerRadius: 12)
-                    .stroke(error.isEmpty ? (focused ? Color.gold : Color.line) : Color.sellRed, lineWidth: focused ? 2 : 1)
-            )
-            .contentShape(Rectangle())
-            .onTapGesture { focused = true }
-            if !error.isEmpty {
-                Text(error)
-                    .font(.poppins(12))
-                    .foregroundStyle(Color.sellRed)
-            }
-        }
-        .padding(.bottom, 12)
-    }
-
-    @ViewBuilder
-    private var input: some View {
-        if isSecure && !revealed {
-            SecureField("", text: $text)
-        } else if multiline {
-            TextField("", text: $text, axis: .vertical)
-                .lineLimit(1...6)
-        } else {
-            TextField("", text: $text)
-        }
-    }
-}
-
-struct MobileField: View {
-    @Binding var text: String
-    var error = ""
-
-    var body: some View {
-        AppField(
-            label: "Mobile number",
-            text: $text,
-            error: error,
-            keyboard: .numberPad,
-            contentType: .telephoneNumber,
-            capitalization: .never,
-            prefix: "+91"
-        )
-        .onChange(of: text) { _, value in
-            let clean = value.indianMobileDigits
-            if clean != value { text = clean }
-        }
-    }
-}
-
-struct PrimaryButton: View {
-    let title: String
-    var loading = false
-    var color: Color = .gold
-    let action: () -> Void
-
-    var body: some View {
-        Button {
-            hideKeyboard()
-            action()
-        } label: {
-            ZStack {
-                if loading {
-                    ProgressView().tint(.white)
+            Text(T(label)).font(.sr(13, .medium)).foregroundStyle(Sr.text)
+            Group {
+                if secure {
+                    SecureField("", text: $text)
+                } else if multiline {
+                    TextField("", text: $text, axis: .vertical).lineLimit(3...6)
                 } else {
-                    Text(title)
-                        .font(.poppins(15, .bold))
-                        .foregroundStyle(.white)
+                    TextField("", text: $text)
                 }
             }
-            .frame(maxWidth: .infinity)
-            .frame(height: 52)
-            .background(color.opacity(loading ? 0.75 : 1), in: RoundedRectangle(cornerRadius: 24))
+            .font(.sr(15))
+            .foregroundStyle(Sr.black)
+            .keyboardType(keyboard)
+            .textInputAutocapitalization(capitalization)
+            .autocorrectionDisabled(keyboard != .default || secure)
+            .padding(.horizontal, 14)
+            .frame(minHeight: 50)
+            .background(Sr.surface, in: RoundedRectangle(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(Sr.line, lineWidth: 1))
+            .accessibilityLabel(T(label))
         }
-        .buttonStyle(.plain)
-        .disabled(loading)
     }
 }
 
-struct FilledButton: View {
+struct Chip: View {
     let title: String
-    var systemImage: String?
-    var imageAsset: String?
-    var color: Color = .gold
-    var cornerRadius: CGFloat = 18
-    var height: CGFloat = 50
-    var fontSize: CGFloat = 14
+    let selected: Bool
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 6) {
-                if let systemImage {
-                    Image(systemName: systemImage).font(.system(size: 15, weight: .semibold))
-                }
-                Text(title).font(.poppins(fontSize, .bold))
-            }
-            .foregroundStyle(.white)
-            .frame(maxWidth: .infinity)
-            .frame(height: height)
-            .background(color, in: RoundedRectangle(cornerRadius: cornerRadius))
+            Text(T(title))
+                .font(.sr(12, .semibold))
+                .foregroundStyle(selected ? Sr.gold : Sr.black)
+                .padding(.horizontal, 16)
+                .frame(minHeight: 44)
+                .background(selected ? Sr.night : Sr.surface, in: Capsule())
+                .overlay(Capsule().stroke(selected ? Sr.black : Sr.line, lineWidth: 1))
         }
         .buttonStyle(.plain)
-    }
-}
-
-struct OutlineButton: View {
-    let title: String
-    var enabled = true
-    var cornerRadius: CGFloat = 14
-    var height: CGFloat = 44
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Text(title)
-                .font(.poppins(14, .bold))
-                .foregroundStyle(Color.dark.opacity(enabled ? 1 : 0.35))
-                .frame(maxWidth: .infinity)
-                .frame(height: height)
-                .overlay(RoundedRectangle(cornerRadius: cornerRadius).stroke(Color.line, lineWidth: 1))
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .disabled(!enabled)
-    }
-}
-
-struct MessageText: View {
-    let text: String
-
-    var body: some View {
-        Text(text)
-            .font(.poppins(14, .bold))
-            .foregroundStyle(Color.gold)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.vertical, 10)
-    }
-}
-
-struct ErrorCard: View {
-    let text: String
-
-    var body: some View {
-        HStack(spacing: 12) {
-            Text("!")
-                .font(.poppins(16, .extraBold))
-                .foregroundStyle(Color.sellRed)
-                .frame(width: 36, height: 36)
-                .background(Color.sellRed.opacity(0.1), in: Circle())
-            Text(text)
-                .font(.poppins(13, .bold))
-                .foregroundStyle(Color.dark)
-                .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .padding(16)
-        .background(Color.white, in: RoundedRectangle(cornerRadius: 18))
-    }
-}
-
-struct EmptyCard: View {
-    let text: String
-
-    var body: some View {
-        Panel {
-            Text(text)
-                .font(.poppins(15))
-                .foregroundStyle(Color.dark)
-        }
-    }
-}
-
-struct LoadingBox: View {
-    var body: some View {
-        ProgressView()
-            .controlSize(.large)
-            .tint(.gold)
-            .frame(maxWidth: .infinity)
-            .padding(24)
-    }
-}
-
-struct StockBadge: View {
-    let inStock: Bool
-
-    var body: some View {
-        let color: Color = inStock ? .buyGreen : .sellRed
-        Text(inStock ? "In stock" : "Sold out")
-            .font(.poppins(12, .bold))
-            .foregroundStyle(color)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 4)
-            .background(color.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
-    }
-}
-
-struct IconBadge: View {
-    let systemImage: String
-    var size: CGFloat = 36
-    var iconSize: CGFloat = 17
-    var color: Color = .gold
-
-    var body: some View {
-        Image(systemName: systemImage)
-            .font(.system(size: iconSize, weight: .medium))
-            .foregroundStyle(color)
-            .frame(width: size, height: size)
-            .background(color.opacity(0.12), in: Circle())
-    }
-}
-
-struct InfoLine: View {
-    let label: String
-    let value: String
-    let systemImage: String
-
-    var body: some View {
-        HStack(spacing: 12) {
-            IconBadge(systemImage: systemImage)
-            VStack(alignment: .leading, spacing: 0) {
-                Text(label)
-                    .font(.poppins(13, .bold))
-                    .foregroundStyle(Color.muted)
-                Text(value)
-                    .font(.poppins(15, .bold))
-                    .foregroundStyle(Color.dark)
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(.vertical, 8)
-    }
-}
-
-struct FilterChip: View {
-    let label: String
-    let active: Bool
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Text(label)
-                .font(.poppins(12, .extraBold))
-                .foregroundStyle(active ? Color.gold : Color.textDark)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 8)
-                .background(active ? Color.gold.opacity(0.14) : Color.white, in: Capsule())
-                .overlay(Capsule().stroke(active ? Color.gold : Color.line, lineWidth: 1))
-        }
-        .buttonStyle(.plain)
-    }
-}
-
-struct PriceLine: View {
-    let price: String
-    let oldPrice: String
-    var size: CGFloat = 18
-    var oldSize: CGFloat = 12
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Text("Rs. \(price)")
-                .font(.poppins(size, .extraBold))
-                .foregroundStyle(Color.gold)
-            if !oldPrice.isBlank {
-                Text("Rs. \(oldPrice)")
-                    .font(.poppins(oldSize))
-                    .strikethrough()
-                    .foregroundStyle(Color.muted)
-            }
-        }
-    }
-}
-
-struct ChevronBadge: View {
-    var body: some View {
-        Image(systemName: "chevron.right")
-            .font(.system(size: 13, weight: .bold))
-            .foregroundStyle(Color.gold)
-            .frame(width: 30, height: 30)
-            .background(Color.gold.opacity(0.16), in: Circle())
-    }
-}
-
-struct BackCircleButton: View {
-    var size: CGFloat = 42
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Image(systemName: "chevron.left")
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(Color.textDark)
-                .frame(width: size, height: size)
-                .background(Color.softSurface, in: Circle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Back")
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 
 struct RemoteImage: View {
     let url: String
-    var placeholderIcon: String?
+    var contentMode: ContentMode = .fill
 
+    /// Takes the size it is offered (never the photo's own size), so wide photos cannot
+    /// push the layout wider than the screen.
     var body: some View {
-        Color.softSurface
-            .overlay {
-                AsyncImage(url: URL(string: url)) { phase in
-                    switch phase {
-                    case .success(let image):
-                        image.resizable().scaledToFill()
-                    case .failure:
-                        placeholder
-                    default:
-                        if url.isEmpty { placeholder } else { ProgressView().tint(.gold) }
-                    }
-                }
-            }
+        Color.clear
+            .overlay { image }
             .clipped()
     }
 
-    @ViewBuilder
+    @ViewBuilder private var image: some View {
+        if let link = URL(string: url), !url.isBlank {
+            AsyncImage(url: link, transaction: Transaction(animation: .easeOut(duration: 0.2))) { phase in
+                switch phase {
+                case .success(let image):
+                    image.resizable().aspectRatio(contentMode: contentMode)
+                case .failure:
+                    placeholder
+                default:
+                    Sr.cream
+                }
+            }
+        } else {
+            placeholder
+        }
+    }
+
     private var placeholder: some View {
-        if let placeholderIcon {
-            Image(systemName: placeholderIcon)
-                .font(.system(size: 30))
-                .foregroundStyle(Color.gold)
+        ZStack {
+            Sr.goldSoft
+            Text("SRB").font(.sr(18, .semibold)).foregroundStyle(Sr.goldDeep)
         }
     }
 }
 
-struct OmBackground: View {
-    var overlayOpacity: Double = 0.68
+struct IconCircle: View {
+    let systemName: String
+    var dark = true
+    var size: CGFloat = 44
 
     var body: some View {
-        ZStack {
-            Color.dark
-            Image("SplashBackground")
-                .resizable()
-                .scaledToFill()
-            Color.dark.opacity(overlayOpacity)
+        Image(systemName: systemName)
+            .font(.system(size: size * 0.4, weight: .semibold))
+            .foregroundStyle(dark ? Sr.gold : Sr.goldDeep)
+            .frame(width: size, height: size)
+            .background(dark ? Sr.night : Sr.goldSoft, in: Circle())
+            .accessibilityHidden(true)
+    }
+}
+
+struct StatusPill: View {
+    let label: String
+    let status: String
+
+    var body: some View {
+        let colors: (Color, Color) = switch status {
+        case "confirmed", "delivered", "paid": (Color(hex: 0xE7F6EE), Sr.buy)
+        case "rejected", "cancelled", "failed", "refunded": (Color(hex: 0xFDECEA), Sr.sell)
+        case "packed", "shipped", "ready": (Color(hex: 0xE8F1FB), Color(hex: 0x1D5FA8))
+        default: (Color(hex: 0xFFF4DB), Color(hex: 0x9A6700))
         }
-        .ignoresSafeArea()
+        Text(T(label))
+            .font(.sr(12, .bold))
+            .foregroundStyle(colors.1)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 5)
+            .background(colors.0, in: Capsule())
+    }
+}
+
+struct CardBox<Content: View>: View {
+    var padding: CGFloat = 18
+    var color: Color = Sr.surface
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) { content }
+            .padding(padding)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(color, in: RoundedRectangle(cornerRadius: 16))
+            .overlay(RoundedRectangle(cornerRadius: 16).stroke(Sr.line, lineWidth: 1))
+    }
+}
+
+struct LoadingView: View {
+    var body: some View {
+        ProgressView().tint(Sr.goldDeep).frame(maxWidth: .infinity).padding(40)
+    }
+}
+
+struct EmptyStateView: View {
+    let icon: String
+    let title: String
+    let message: String
+    var action: String?
+    var onAction: () -> Void = {}
+
+    var body: some View {
+        VStack(spacing: 0) {
+            IconCircle(systemName: icon, dark: false, size: 64)
+            Text(T(title)).font(.sr(22, .semibold)).foregroundStyle(Sr.black).padding(.top, 16)
+            Text(T(message)).font(.sr(14)).foregroundStyle(Sr.text)
+                .multilineTextAlignment(.center).padding(.top, 6)
+            if let action {
+                GoldButton(title: action, action: onAction).frame(width: 220).padding(.top, 18)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 40)
+        .padding(.horizontal, 24)
+    }
+}
+
+struct ErrorBox: View {
+    let text: String
+
+    var body: some View {
+        Text(T(text))
+            .font(.sr(13))
+            .foregroundStyle(Sr.sell)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(12)
+            .background(Sr.errorBackground, in: RoundedRectangle(cornerRadius: 12))
+    }
+}
+
+struct SummaryLine: View {
+    let label: String
+    let value: String
+    var bold = false
+
+    var body: some View {
+        HStack {
+            Text(T(label)).font(.sr(bold ? 16 : 14)).foregroundStyle(Sr.text)
+            Spacer()
+            Text(value).font(.sr(bold ? 18 : 14, .bold)).foregroundStyle(Sr.black)
+        }
+    }
+}
+
+struct LiveDot: View {
+    let active: Bool
+
+    var body: some View {
+        let color = active ? Color(hex: 0x147D4E) : Color(hex: 0xB42318)
+        HStack(spacing: 6) {
+            Circle().fill(color).frame(width: 7, height: 7)
+            Text(T(active ? "LIVE" : "OFFLINE")).font(.sr(11, .semibold)).foregroundStyle(color)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 4)
+        .background(color.opacity(0.12), in: Capsule())
+        .accessibilityElement(children: .combine)
     }
 }
 
 struct AppLogo: View {
-    var size: CGFloat
-    var background: Color = .white
+    var size: CGFloat = 40
 
     var body: some View {
         Image("AppLogo")
             .resizable()
             .scaledToFill()
             .frame(width: size, height: size)
-            .background(background)
             .clipShape(Circle())
             .accessibilityLabel("Shree Rudra Bullion")
     }
 }
 
-/// Horizontal row that advances by one item on a timer, like HorizontalCards / ServiceStrip on Android.
-struct AutoScrollRow<Content: View>: View {
-    let count: Int
-    var spacing: CGFloat = 12
-    var interval: Duration = .milliseconds(2400)
-    var animation: Animation = .easeInOut(duration: 0.65)
-    @ViewBuilder let content: (Int) -> Content
-
-    @State private var position: Int?
+/// Inner-screen top bar with a back button, like TopBar() on Android.
+struct TopBar<Actions: View>: View {
+    let title: String
+    let onBack: (() -> Void)?
+    @ViewBuilder var actions: Actions
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            LazyHStack(spacing: spacing) {
-                ForEach(0..<count, id: \.self) { index in
-                    content(index).id(index)
+        HStack(spacing: 4) {
+            if let onBack {
+                Button(action: onBack) {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(Sr.black)
+                        .frame(width: 44, height: 44)
                 }
+                .accessibilityLabel(T("Back"))
+            } else {
+                Spacer().frame(width: 12)
             }
-            .scrollTargetLayout()
+            Text(T(title)).font(.sr(22, .semibold)).foregroundStyle(Sr.black).lineLimit(1)
+            Spacer()
+            actions
         }
-        .scrollPosition(id: $position, anchor: .leading)
-        .task(id: count) {
-            guard count > 1 else { return }
-            while !Task.isCancelled {
-                try? await Task.sleep(for: interval)
-                guard !Task.isCancelled else { break }
-                let current = position ?? 0
-                withAnimation(animation) {
-                    position = current >= count - 1 ? 0 : current + 1
-                }
-            }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 6)
+        .background(Sr.surface)
+    }
+}
+
+extension TopBar where Actions == EmptyView {
+    init(title: String, onBack: (() -> Void)?) {
+        self.init(title: title, onBack: onBack) { EmptyView() }
+    }
+}
+
+struct Divider1: View {
+    var body: some View { Rectangle().fill(Sr.line).frame(height: 1) }
+}
+
+/// Scrolling one-line ticker used for the admin's rate marquees.
+struct Marquee: View {
+    let text: String
+    @State private var width: CGFloat = 0
+    @State private var offset: CGFloat = 0
+
+    var body: some View {
+        GeometryReader { geometry in
+            Text(text)
+                .font(.sr(14, .semibold))
+                .foregroundStyle(Sr.marqueeText)
+                .fixedSize()
+                .background(GeometryReader { inner in
+                    Color.clear.onAppear { width = inner.size.width }
+                })
+                .offset(x: offset)
+                .onAppear { start(container: geometry.size.width) }
+                .onChange(of: text) { _, _ in start(container: geometry.size.width) }
+        }
+        .frame(height: 22)
+        .clipped()
+        .padding(.horizontal, 16)
+        .padding(.vertical, 9)
+        .background(Sr.night)
+        .accessibilityElement()
+        .accessibilityLabel(text)
+    }
+
+    private func start(container: CGFloat) {
+        offset = container
+        let distance = container + max(width, 200)
+        withAnimation(.linear(duration: Double(distance / 40)).repeatForever(autoreverses: false)) {
+            offset = -max(width, 200)
         }
     }
 }
