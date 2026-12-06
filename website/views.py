@@ -2,6 +2,8 @@ from django.shortcuts import render, redirect
 from django.http import JsonResponse
 from urllib.parse import urlencode
 import json
+import threading
+import time
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 from django.conf import settings
@@ -278,7 +280,7 @@ def _formula_text(operator, value):
     return f"+ {formula_value:g}"
 
 
-def _fetch_market_bullion_rates():
+def _fetch_market_bullion_rates_uncached():
     gold_10gm = None
     silver_1kg = None
     gold_high = None
@@ -312,7 +314,7 @@ def _fetch_market_bullion_rates():
             params = urlencode({"api_key": cloud_key})
             sep = "&" if "?" in cloud_url else "?"
             request = Request(f"{cloud_url}{sep}{params}", headers={"User-Agent": "ShreeRudraBullion/1.0"})
-            with urlopen(request, timeout=8) as response:
+            with urlopen(request, timeout=RATE_FETCH_TIMEOUT) as response:
                 payload = json.loads(response.read().decode("utf-8"))
             rows = payload.get("data", []) if isinstance(payload, dict) else []
             gold_row = _market_row_by_alias(rows, "GOLD COSTING", "INDIA GOLD")
@@ -340,7 +342,7 @@ def _fetch_market_bullion_rates():
             if gold_10gm or silver_1kg:
                 source = "GoldRates Cloud"
                 updated = payload.get("date", "")
-        except (HTTPError, URLError, TimeoutError, ValueError, json.JSONDecodeError):
+        except Exception:
             pass
 
     if getattr(settings, "BULLION_GOLDAPI_KEY", "").strip():
@@ -351,7 +353,7 @@ def _fetch_market_bullion_rates():
             }
             if gold_10gm is None:
                 req = Request("https://www.goldapi.io/api/XAU/INR", headers=headers)
-                payload = json.loads(urlopen(req, timeout=8).read().decode("utf-8"))
+                payload = json.loads(urlopen(req, timeout=RATE_FETCH_TIMEOUT).read().decode("utf-8"))
                 gold_pg = _to_float(payload.get("price_gram_24k") or payload.get("price_gram_9999") or payload.get("price_gram_999"))
                 gold_10gm = gold_pg * 10 if gold_pg else gold_10gm
                 if gold_10gm:
@@ -360,14 +362,14 @@ def _fetch_market_bullion_rates():
                     market_open = True
             if silver_1kg is None:
                 req = Request("https://www.goldapi.io/api/XAG/INR", headers=headers)
-                payload = json.loads(urlopen(req, timeout=8).read().decode("utf-8"))
+                payload = json.loads(urlopen(req, timeout=RATE_FETCH_TIMEOUT).read().decode("utf-8"))
                 silver_pg = _to_float(payload.get("price_gram_999") or payload.get("price_gram_9999") or payload.get("price_gram_24k"))
                 silver_1kg = silver_pg * 1000 if silver_pg else silver_1kg
                 if silver_1kg:
                     source = "GoldAPI"
                     updated = updated or _format_api_timestamp(payload.get("timestamp"))
                     market_open = True
-        except (HTTPError, URLError, TimeoutError, ValueError, json.JSONDecodeError):
+        except Exception:
             pass
 
     api_url = getattr(settings, "BULLION_RATES_API_URL", "").strip()
@@ -381,7 +383,7 @@ def _fetch_market_bullion_rates():
             })
             sep = "&" if "?" in api_url else "?"
             request = Request(f"{api_url}{sep}{params}", headers={"User-Agent": "ShreeRudraBullion/1.0"})
-            with urlopen(request, timeout=8) as response:
+            with urlopen(request, timeout=RATE_FETCH_TIMEOUT) as response:
                 payload = json.loads(response.read().decode("utf-8"))
             rates = payload.get("rates", {}) if isinstance(payload, dict) else {}
             xau_per_inr = _to_float(rates.get("XAU"))
@@ -396,7 +398,7 @@ def _fetch_market_bullion_rates():
                 source = source or "MetalpriceAPI"
                 updated = updated or _format_api_timestamp(payload.get("timestamp"))
                 market_open = True
-        except (HTTPError, URLError, TimeoutError, ValueError, json.JSONDecodeError, ZeroDivisionError):
+        except Exception:
             pass
 
     return {
@@ -418,6 +420,38 @@ def _fetch_market_bullion_rates():
         "market_open": market_open,
     }
 
+
+
+RATE_FETCH_TIMEOUT = 5
+_market_rates_cache = {"value": None, "at": 0.0}
+_market_rates_lock = threading.Lock()
+
+
+def _fetch_market_bullion_rates():
+    """Market rates, shared for a few seconds by every request in this worker.
+
+    Every app and website visitor polls live rates. Without this each poll
+    called the rate API itself, so a slow API tied up every Gunicorn worker
+    and the whole site stopped answering. Failed fetches are cached too, so
+    a down API is retried once per window, not once per request.
+    """
+    ttl = getattr(settings, "BULLION_RATES_CACHE_SECONDS", 3)
+    if ttl <= 0:
+        return _fetch_market_bullion_rates_uncached()
+    cached = _market_rates_cache["value"]
+    if cached is not None and time.monotonic() - _market_rates_cache["at"] < ttl:
+        return dict(cached)
+    if not _market_rates_lock.acquire(blocking=cached is None):
+        return dict(cached)  # another thread is refreshing; serve the last rates
+    try:
+        cached = _market_rates_cache["value"]
+        if cached is not None and time.monotonic() - _market_rates_cache["at"] < ttl:
+            return dict(cached)
+        value = _fetch_market_bullion_rates_uncached()
+        _market_rates_cache.update(value=value, at=time.monotonic())
+        return dict(value)
+    finally:
+        _market_rates_lock.release()
 
 def _to_float(value):
     try:

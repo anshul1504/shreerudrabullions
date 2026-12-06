@@ -13,6 +13,7 @@ https://docs.djangoproject.com/en/6.0/ref/settings/
 from pathlib import Path
 from datetime import timedelta
 import os
+import sys
 from django.core.exceptions import ImproperlyConfigured
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -242,6 +243,8 @@ BULLION_RATES_API_KEY = os.getenv("BULLION_RATES_API_KEY", "")
 BULLION_RATES_CURRENCY = "INR"
 BULLION_RATES_UNIT = "g"
 BULLION_GOLDAPI_KEY = os.getenv("BULLION_GOLDAPI_KEY", "")
+# Seconds one worker reuses fetched market rates (0 = fetch every request).
+BULLION_RATES_CACHE_SECONDS = 0 if "test" in sys.argv else int(os.getenv("BULLION_RATES_CACHE_SECONDS", "3"))
 BULLION_GOLD_DISPLAY_MULTIPLIER = 1
 BULLION_SILVER_DISPLAY_MULTIPLIER = 1
 BULLION_SPREAD_PCT = 0.5
