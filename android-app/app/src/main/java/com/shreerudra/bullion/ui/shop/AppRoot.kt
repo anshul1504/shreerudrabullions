@@ -1,8 +1,21 @@
 package com.shreerudra.bullion.ui.shop
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.Surface
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -18,7 +31,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -46,7 +58,6 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -77,6 +88,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.shreerudra.bullion.R
+import com.shreerudra.bullion.data.AppNotifier
 import com.shreerudra.bullion.data.ApiClient
 import com.shreerudra.bullion.data.CartStore
 import com.shreerudra.bullion.data.LoginRequest
@@ -136,8 +148,8 @@ private data class Tab(val route: String, val label: String, val icon: ImageVect
 
 private val tabs = listOf(
     Tab(Routes.HOME, "Home", Icons.Outlined.Home, Icons.Filled.Home),
-    Tab(Routes.RATES, "Live Rates", Icons.Filled.ShowChart, Icons.Filled.ShowChart),
     Tab(Routes.SHOP, "Shop", Icons.Outlined.Storefront, Icons.Filled.Storefront),
+    Tab(Routes.RATES, "Live Rates", Icons.Filled.ShowChart, Icons.Filled.ShowChart),
     Tab(Routes.CART, "Cart", Icons.Outlined.ShoppingBag, Icons.Filled.ShoppingBag),
     Tab(Routes.ACCOUNT, "Account", Icons.Outlined.AccountCircle, Icons.Filled.AccountCircle),
 )
@@ -158,7 +170,7 @@ fun ShopApp() {
 
 @Composable
 private fun Splash() {
-    Box(Modifier.fillMaxSize().background(Sr.Black), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxSize().background(Sr.Night), contentAlignment = Alignment.Center) {
         Image(
             painterResource(R.drawable.splash_om_bg),
             null,
@@ -192,6 +204,20 @@ private fun MainShell() {
     val toaster = remember { Toaster(snackbar) }
     val backStack by nav.currentBackStackEntryAsState()
     val route = backStack?.destination?.route.orEmpty()
+    val openRates by AppNotifier.openRates.collectAsState()
+    LaunchedEffect(openRates) {
+        if (openRates) {
+            nav.openTab(Routes.RATES)
+            AppNotifier.consumeRatesRequest()
+        }
+    }
+    val notificationDestination by AppNotifier.openDestination.collectAsState()
+    LaunchedEffect(notificationDestination) {
+        notificationDestination?.let { destination ->
+            nav.navigate(destination) { launchSingleTop = true }
+            AppNotifier.consumeDestination()
+        }
+    }
     val showTabs = tabs.any { route.startsWith(it.route) } && !route.startsWith("shop/")
 
     CompositionLocalProvider(LocalToaster provides toaster) {
@@ -228,7 +254,6 @@ private fun MainShell() {
                 composable("about") { AboutScreen(nav) }
                 composable("contact") { ContactScreen(nav) }
                 composable("chat") { ChatScreen(nav) }
-                composable("delete-account") { DeleteAccountScreen(nav) }
             }
         }
         Auth.request?.let { (reason, action) ->
@@ -248,43 +273,81 @@ fun NavHostController.openTab(route: String) {
     }
 }
 
+private object CenterNavShape : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val radius = with(density) { 20.dp.toPx() }
+        val halfNotch = with(density) { 38.dp.toPx() }
+        val depth = with(density) { 22.dp.toPx() }
+        val center = size.width / 2
+        val path = Path().apply {
+            moveTo(0f, radius)
+            quadraticBezierTo(0f, 0f, radius, 0f)
+            lineTo(center - halfNotch, 0f)
+            cubicTo(center - halfNotch * .65f, 0f, center - halfNotch * .65f, depth, center, depth)
+            cubicTo(center + halfNotch * .65f, depth, center + halfNotch * .65f, 0f, center + halfNotch, 0f)
+            lineTo(size.width - radius, 0f)
+            quadraticBezierTo(size.width, 0f, size.width, radius)
+            lineTo(size.width, size.height)
+            lineTo(0f, size.height)
+            close()
+        }
+        return Outline.Generic(path)
+    }
+}
+
 @Composable
 private fun BottomTabs(nav: NavHostController, route: String) {
     val cart by CartStore.items.collectAsState()
     val count = cart.sumOf { it.quantity }
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .background(Color.White)
-            .navigationBarsPadding()
-            .padding(horizontal = 6.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.SpaceAround,
-    ) {
-        tabs.forEach { tab ->
-            val selected = route.startsWith(tab.route)
-            Column(
-                Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(14.dp))
-                    .clickable { nav.openTab(if (tab.route == Routes.SHOP) "shop?q=&metal=" else tab.route) }
-                    .padding(vertical = 6.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Box(
-                    Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(if (selected) Sr.Black else Color.Transparent)
-                        .padding(horizontal = 16.dp, vertical = 4.dp),
+    Box(Modifier.fillMaxWidth().background(Sr.Surface).navigationBarsPadding().height(78.dp)) {
+        Surface(
+            modifier = Modifier.fillMaxWidth().height(64.dp).align(Alignment.BottomCenter),
+            color = Sr.Surface, shadowElevation = 0.dp, shape = CenterNavShape,
+        ) { Spacer(Modifier.fillMaxSize()) }
+        Row(
+            Modifier.fillMaxWidth().height(78.dp).selectableGroup().padding(horizontal = 8.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            tabs.forEach { tab ->
+                val selected = route.startsWith(tab.route)
+                val isRates = tab.route == Routes.RATES
+                val tint by animateColorAsState(
+                    if (selected) Sr.GoldDeep else Sr.Text, label = "tabTint",
+                )
+                Column(
+                    Modifier.weight(1f).height(if (isRates) 72.dp else 58.dp).clip(RoundedCornerShape(16.dp))
+                        .selectable(selected = selected, role = Role.Tab) {
+                            nav.openTab(if (tab.route == Routes.SHOP) "shop?q=&metal=" else tab.route)
+                        },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
-                    if (tab.route == Routes.CART && count > 0) {
-                        BadgedBox(badge = { Badge(containerColor = Sr.GoldDeep) { Text("$count", color = Color.White) } }) {
-                            Icon(if (selected) tab.selectedIcon else tab.icon, tab.label, tint = if (selected) Sr.Gold else Sr.Black)
+                    Box(
+                        Modifier.size(if (isRates) 48.dp else 34.dp)
+                            .then(if (isRates) Modifier.shadow(6.dp, CircleShape).border(3.dp, Sr.Surface, CircleShape) else Modifier)
+                            .clip(if (isRates) CircleShape else RoundedCornerShape(12.dp))
+                            .background(if (isRates) Sr.Gold else if (selected) Sr.GoldSoft else Color.Transparent),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        val iconTint = if (isRates) Sr.Night else tint
+                        if (tab.route == Routes.CART && count > 0) {
+                            BadgedBox(badge = {
+                                Badge(containerColor = Sr.GoldDeep) {
+                                    Text(if (count > 99) "99+" else "$count", color = Color.White)
+                                }
+                            }) {
+                                Icon(if (selected) tab.selectedIcon else tab.icon, null,
+                                    tint = iconTint, modifier = Modifier.size(23.dp))
+                            }
+                        } else {
+                            Icon(if (selected) tab.selectedIcon else tab.icon, null,
+                                tint = iconTint, modifier = Modifier.size(if (isRates) 25.dp else 23.dp))
                         }
-                    } else {
-                        Icon(if (selected) tab.selectedIcon else tab.icon, tab.label, tint = if (selected) Sr.Gold else Sr.Black)
                     }
+                    Text(tab.label, modifier = Modifier.fillMaxWidth().height(20.dp), textAlign = TextAlign.Center, maxLines = 1, style = sans(11,
+                        if (selected || isRates) Sr.Black else Sr.Text,
+                        if (selected || isRates) FontWeight.SemiBold else FontWeight.Medium))
                 }
-                Text(tab.label, style = sans(11, if (selected) Sr.Black else Sr.Text, if (selected) FontWeight.Bold else FontWeight.Normal))
             }
         }
     }
@@ -337,7 +400,7 @@ fun AuthSheet(reason: String, onDismiss: () -> Unit, onDone: () -> Unit) {
         }
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = Color.White) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = Sr.Surface) {
         Column(
             Modifier
                 .fillMaxWidth()
@@ -361,7 +424,7 @@ fun AuthSheet(reason: String, onDismiss: () -> Unit, onDone: () -> Unit) {
                         Modifier
                             .weight(1f)
                             .clip(RoundedCornerShape(50))
-                            .background(if (signup == isSignup) Sr.Black else Color.Transparent)
+                            .background(if (signup == isSignup) Sr.Night else Color.Transparent)
                             .clickable { signup = isSignup; error = "" }
                             .padding(vertical = 10.dp),
                         contentAlignment = Alignment.Center,
@@ -409,8 +472,8 @@ fun TopBar(title: String, onBack: (() -> Unit)?, actions: @Composable () -> Unit
     Row(
         Modifier
             .fillMaxWidth()
-            .background(Color.White)
-            .statusBarsPadding()
+            .background(Sr.Surface)
+
             .padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -421,7 +484,7 @@ fun TopBar(title: String, onBack: (() -> Unit)?, actions: @Composable () -> Unit
         } else {
             Spacer(Modifier.width(12.dp))
         }
-        Text(title, style = serif(22), modifier = Modifier.weight(1f))
+        Text(title, style = serif(22, Sr.Black, FontWeight.SemiBold), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         actions()
     }
 }

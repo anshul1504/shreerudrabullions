@@ -57,7 +57,7 @@ CSRF_TRUSTED_ORIGINS = [
 # Application definition
 
 INSTALLED_APPS = [
-    'jazzmin', 
+    'jazzmin',
     'django.contrib.admin',
     'django.contrib.auth',
     'django.contrib.contenttypes',
@@ -83,7 +83,7 @@ ROOT_URLCONF = 'config.urls'
 TEMPLATES = [
     {
         'BACKEND': 'django.template.backends.django.DjangoTemplates',
-        'DIRS': [],   # 👈 empty rehne do (app templates use ho rahe hain)
+        'DIRS': [BASE_DIR / 'templates'],
         'APP_DIRS': True,   # ✅ MUST be True
         'OPTIONS': {
             'builtins': ['website.templatetags.compat_filters'],
@@ -177,29 +177,62 @@ MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 
 JAZZMIN_SETTINGS = {
-    "site_title": "Shree Rudra Bullion Admin",
+    "site_title": "Shree Rudra · Admin",
     "site_header": "Shree Rudra Bullion",
-    "site_brand": "Shree Rudra Bullion",
-
-    "welcome_sign": "Welcome to Shree Rudra Bullion Admin",
-
-
-    "theme": "darkly",  # dark mode
-    # themes: flatly, darkly, cyborg, minty, lumen
-
-    "topmenu_links": [
-        {"name": "Website", "url": "/", "new_window": True},
-    ],
-
+    "site_brand": "Shree Rudra",
+    "welcome_sign": "Manage your bullion business",
+    "copyright": "Shree Rudra Bullion",
+    "site_logo": "website/admin/brand.jpeg",
     "show_sidebar": True,
     "navigation_expanded": True,
-
+    "show_ui_builder": False,
+    "use_google_fonts_cdn": False,
+    "custom_css": "website/admin/admin.css",
+    "topmenu_links": [
+        {"name": "Dashboard", "url": "admin:index", "permissions": ["auth.view_user"]},
+        {"name": "View website", "url": "/", "new_window": True},
+    ],
+    "order_with_respect_to": [
+        "website", "auth",
+        "website.Order", "website.RateBooking", "website.Product", "website.ProductCategory",
+        "website.ProductSubCategory", "website.Coupon", "website.CustomerAddress",
+        "website.LiveRateSettings", "website.BookingSettings", "website.ShopSettings",
+        "website.WebsiteSettings", "website.HomeSlider", "website.AppSignupRequest",
+        "website.ContactEnquiry", "auth.User",
+    ],
     "icons": {
-        "auth.user": "fas fa-users",
-        "website.websitesettings": "fas fa-cogs",
+        "auth.user": "fas fa-users", "auth.group": "fas fa-user-shield",
+        "website.order": "fas fa-shopping-bag", "website.ratebooking": "fas fa-receipt",
+        "website.product": "fas fa-gem", "website.productcategory": "fas fa-th-large",
+        "website.productsubcategory": "fas fa-layer-group", "website.coupon": "fas fa-tags",
+        "website.customeraddress": "fas fa-map-marker-alt", "website.liveratesettings": "fas fa-chart-line",
+        "website.ratealertsettings": "fas fa-bell", "website.ratealertevent": "fas fa-history",
+        "website.ourratessettings": "fas fa-coins", "website.bookingsettings": "fas fa-lock",
+        "website.shopsettings": "fas fa-store", "website.websitesettings": "fas fa-sliders-h",
+        "website.homeslider": "fas fa-images", "website.contactenquiry": "fas fa-inbox",
+        "website.appsignuprequest": "fas fa-user-plus", "website.appprofileupdaterequest": "fas fa-user-edit",
+        "website.testimonial": "fas fa-comment", "website.aboutpage": "fas fa-info-circle",
+        "website.pageheader": "fas fa-heading", "website.storelocation": "fas fa-map",
     },
+    "changeform_format": "horizontal_tabs",
+    "related_modal_active": False,
 }
 
+JAZZMIN_UI_TWEAKS = {
+    "theme": "default",
+    "navbar": "navbar-white navbar-light",
+    "sidebar": "sidebar-dark-warning",
+    "brand_colour": "navbar-dark",
+    "accent": "accent-warning",
+    "navbar_fixed": True,
+    "sidebar_fixed": True,
+    "actions_sticky_top": False,
+    "button_classes": {
+        "primary": "btn-primary", "secondary": "btn-outline-secondary",
+        "info": "btn-outline-primary", "warning": "btn-warning",
+        "danger": "btn-danger", "success": "btn-success",
+    },
+}
 
 # Live bullion API
 BULLION_GOLDRATES_CLOUD_API_URL = os.getenv("BULLION_GOLDRATES_CLOUD_API_URL", "https://goldrates.cloud/apis/live/gold.php")
@@ -218,3 +251,5 @@ WHATSAPP_PHONE = os.getenv("WHATSAPP_PHONE", "919039491009")
 # Razorpay (online payments). Leave empty to hide online payment.
 RAZORPAY_KEY_ID = os.getenv("RAZORPAY_KEY_ID", "")
 RAZORPAY_KEY_SECRET = os.getenv("RAZORPAY_KEY_SECRET", "")
+
+RAZORPAY_WEBHOOK_SECRET = os.getenv("RAZORPAY_WEBHOOK_SECRET", "")

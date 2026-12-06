@@ -71,6 +71,13 @@ data class AppUser(
 )
 
 data class LiveRatesResponse(
+    val booking_phone_numbers: List<String> = emptyList(),
+    val help_phone_numbers: List<String> = emptyList(),
+    val buy_booking_open: Boolean = true,
+    val sell_booking_open: Boolean = true,
+    val booking_notice: String = "",
+    val marquee_top: String = "",
+    val marquee_bottom: String = "",
     val market_open: Boolean,
     val rate_source: String,
     val rate_updated: String,
@@ -86,6 +93,10 @@ data class MarketSummary(
 )
 
 data class MarketBaseRates(
+    val gold_buy: String = "",
+    val gold_sell: String = "",
+    val silver_buy: String = "",
+    val silver_sell: String = "",
     val gold_rtgs: String = "",
     val silver_rtgs: String = "",
 )
@@ -128,6 +139,8 @@ data class ProductDetail(
     val price: String,
     val old_price: String,
     val weight: String,
+    val weight_grams: String = "",
+    val max_quantity: Int = 10,
     val making_charges: String,
     val hallmark: String,
     val description: String,
@@ -137,6 +150,8 @@ data class ProductDetail(
 )
 
 data class ContactInfo(
+    val booking_phone_numbers: List<String> = emptyList(),
+    val help_phone_numbers: List<String> = emptyList(),
     val phone: String,
     val email: String,
     val address: String,
@@ -144,6 +159,8 @@ data class ContactInfo(
 )
 
 data class HomeInfo(
+    val booking_phone_numbers: List<String> = emptyList(),
+    val help_phone_numbers: List<String> = emptyList(),
     val site_name: String,
     val tagline: String = "",
     val logo: String = "",
@@ -159,6 +176,7 @@ data class HomeInfo(
     val sliders: List<HomeSliderItem> = emptyList(),
     val categories: List<HomeCategoryItem> = emptyList(),
     val products: List<HomeProductItem> = emptyList(),
+    val product_sections: List<HomeProductSection> = emptyList(),
     val testimonials: List<AboutTestimonial> = emptyList(),
 )
 
@@ -176,12 +194,22 @@ data class HomeCategoryItem(
     val image: String = "",
 )
 
+data class HomeProductSection(
+    val key: String = "",
+    val title: String = "",
+    val subtitle: String = "",
+    val metal: String = "",
+    val query: String = "",
+    val products: List<HomeProductItem> = emptyList(),
+)
+
 data class HomeProductItem(
     val id: Int = 0,
     val title: String = "",
     val slug: String = "",
     val category: String = "",
     val price: String = "",
+    val is_in_stock: Boolean = true,
     val old_price: String = "",
     val image: String = "",
 )

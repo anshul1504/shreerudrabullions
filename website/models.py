@@ -1,6 +1,32 @@
+from django.utils import timezone
 from django.db import models
+from django.core.validators import MinValueValidator
 
 class WebsiteSettings(models.Model):
+    booking_phone_1 = models.CharField("Booking phone 1", max_length=20, blank=True, default="9977926475")
+    booking_phone_2 = models.CharField("Booking phone 2", max_length=20, blank=True, default="8453034567")
+    help_phone_1 = models.CharField("Help phone 1", max_length=20, blank=True, default="8485960005")
+    help_phone_2 = models.CharField("Help phone 2", max_length=20, blank=True, default="9644211199")
+
+    @property
+    def booking_phone_numbers(self):
+        return [p.strip() for p in (self.booking_phone_1, self.booking_phone_2) if p.strip()]
+
+    @property
+    def help_phone_numbers(self):
+        return [p.strip() for p in (self.help_phone_1, self.help_phone_2) if p.strip()]
+
+    rates_marquee_top = models.TextField(
+        "Top marquee text", blank=True,
+        default="Welcome to Shree Rudra Bullion • Contact our desk for business timings and trade enquiries.",
+        help_text="Shown above the live-rate table. Leave blank to hide this line.",
+    )
+    rates_marquee_bottom = models.TextField(
+        "Bottom marquee text", blank=True,
+        default="Rates are indicative and subject to desk confirmation • Contact us to confirm your booking.",
+        help_text="Shown below Gold and Silver futures. Leave blank to hide this line.",
+    )
+
     RATE_SOURCE_CHOICES = (
         ("api", "API Live Rates"),
         ("manual", "Manual Admin Rates"),
@@ -628,11 +654,11 @@ class Product(models.Model):
     )
 
     weight = models.DecimalField(
-        max_digits=6,
-        decimal_places=2,
+        max_digits=9,
+        decimal_places=5,
         blank=True,
         null=True,
-        help_text="Weight in KG"
+        help_text="Weight in KG (e.g. 0.0042 for 4.2 grams)"
     )
 
     is_in_stock = models.BooleanField(default=True)
@@ -654,6 +680,21 @@ class Product(models.Model):
 
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
+
+    @property
+    def weight_grams(self):
+        # Product.weight is stored in kilograms; display units must be explicit.
+        return self.weight * 1000 if self.weight is not None else None
+
+    @property
+    def is_orderable(self):
+        return self.is_active and self.is_in_stock and self.stock_quantity != 0
+
+    @property
+    def max_order_quantity(self):
+        if not self.is_orderable:
+            return 0
+        return min(self.stock_quantity, 10) if self.stock_quantity is not None else 10
 
     def __str__(self):
         return self.title
@@ -732,6 +773,7 @@ class RateBooking(models.Model):
         (STATUS_CANCELLED, "Cancelled"),
     )
 
+    quote_fingerprint = models.CharField(max_length=64, unique=True, null=True, blank=True, editable=False)
     user = models.ForeignKey("auth.User", on_delete=models.CASCADE, related_name="rate_bookings")
     side = models.CharField(max_length=4, choices=SIDE_CHOICES)
     rate_key = models.CharField(max_length=50)
@@ -945,3 +987,54 @@ class OrderItem(models.Model):
 
     def __str__(self):
         return f"{self.title} x {self.quantity}"
+
+
+class RateAlertSettings(models.Model):
+    is_enabled = models.BooleanField(default=True)
+    gold_enabled = models.BooleanField(default=True, help_text="Track the GOLD RTGS sell rate per 10 grams.")
+    silver_enabled = models.BooleanField(default=True, help_text="Track the SILVER RTGS sell rate per kilogram.")
+    threshold = models.DecimalField(max_digits=10, decimal_places=2, default=300,
+        validators=[MinValueValidator(1)],
+        help_text="Notify when the rate moves this many rupees from the previous alert. First observation only sets a baseline.")
+
+    class Meta:
+        verbose_name = "Rate alert settings"
+        verbose_name_plural = "Rate alert settings"
+
+    def __str__(self):
+        return "Gold & silver price alerts"
+
+    @classmethod
+    def load(cls):
+        return cls.objects.get_or_create(pk=1)[0]
+
+
+class RateAlertState(models.Model):
+    rate_key = models.CharField(max_length=50, primary_key=True)
+    baseline = models.DecimalField(max_digits=16, decimal_places=2)
+    last_observed = models.DecimalField(max_digits=16, decimal_places=2)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return self.rate_key
+
+
+class RateAlertEvent(models.Model):
+    rate_key = models.CharField(max_length=50)
+    label = models.CharField(max_length=100)
+    unit = models.CharField(max_length=20)
+    previous_rate = models.DecimalField(max_digits=16, decimal_places=2)
+    current_rate = models.DecimalField(max_digits=16, decimal_places=2)
+    change = models.DecimalField(max_digits=16, decimal_places=2)
+    status = models.CharField(max_length=10, default="pending", choices=[("pending", "Pending"), ("sent", "Sent"), ("skipped", "Skipped")])
+    attempts = models.PositiveIntegerField(default=0)
+    next_attempt_at = models.DateTimeField(default=timezone.now)
+    created_at = models.DateTimeField(auto_now_add=True)
+    sent_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["status", "next_attempt_at"])]
+
+    def __str__(self):
+        return f"{self.label}: {self.change:+} ({self.status})"

@@ -206,22 +206,8 @@ def category_list(request):
 
 
 def _format_indian_rate(value):
-    if value is None:
-        return ""
-    rounded = int(round(value))
-    sign = "-" if rounded < 0 else ""
-    digits = str(abs(rounded))
-    if len(digits) <= 3:
-        return f"{sign}{digits}"
-    last_three = digits[-3:]
-    rest = digits[:-3]
-    groups = []
-    while len(rest) > 2:
-        groups.insert(0, rest[-2:])
-        rest = rest[:-2]
-    if rest:
-        groups.insert(0, rest)
-    return f"{sign}{','.join(groups + [last_three])}"
+    """Display rate as a plain rounded number, without digit separators."""
+    return "" if value is None else str(int(round(value)))
 
 
 def _format_decimal_rate(value, places=2):
@@ -515,6 +501,9 @@ def get_bullion_rate_rows(site=None, market=None):
             buy = None
         if site and not getattr(site, f"{key}_sell_is_visible", True):
             sell = None
+        # Keep disabled products out of the table, while retaining temporarily closed rates.
+        if site and not getattr(site, f"{key}_buy_is_visible", True) and not getattr(site, f"{key}_sell_is_visible", True):
+            continue
         rows.append({
             "key": key,
             "label": label,
@@ -544,6 +533,10 @@ def get_market_base_rates(market=None):
     return {
         "gold_rtgs": _format_indian_rate(market.get("gold_10gm")),
         "silver_rtgs": _format_indian_rate(market.get("silver_1kg")),
+        "gold_buy": _format_indian_rate(market.get("gold_10gm_bid")),
+        "gold_sell": _format_indian_rate(market.get("gold_10gm_ask")),
+        "silver_buy": _format_indian_rate(market.get("silver_1kg_bid")),
+        "silver_sell": _format_indian_rate(market.get("silver_1kg_ask")),
     }
 
 
@@ -693,8 +686,13 @@ from django.shortcuts import get_object_or_404
 from .models import Product
 
 def product_detail(request, slug):
-    product = get_object_or_404(Product, slug=slug, is_active=True)
-
+    product = get_object_or_404(
+        Product.objects.select_related("category", "subcategory").prefetch_related("images"),
+        slug=slug, is_active=True,
+    )
+    related = Product.objects.filter(is_active=True, category=product.category).exclude(pk=product.pk).prefetch_related("images")[:4]
     return render(request, "website/product_detail.html", {
-        "product": product
+        "product": product,
+        "related_products": related,
+        "shop": ShopSettings.load(),
     })

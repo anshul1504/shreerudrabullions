@@ -1,0 +1,20 @@
+# Set User, WorkingDirectory and ExecStart to the existing Django deployment.
+# Firebase credentials must be in that deployment's .env file.
+# The database migrations must be applied before starting this worker.
+[Unit]
+Description=Shree Rudra Gold and Silver Rate Alerts
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=REPLACE_WITH_DJANGO_SERVICE_USER
+WorkingDirectory=/REPLACE_WITH_PROJECT_DIRECTORY
+ExecStart=/REPLACE_WITH_VENV/bin/python manage.py watch_rate_alerts --interval 15
+Restart=always
+RestartSec=10
+Environment=PYTHONUNBUFFERED=1
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

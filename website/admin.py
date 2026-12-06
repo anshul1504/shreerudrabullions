@@ -37,8 +37,12 @@ class WebsiteSettingsAdmin(admin.ModelAdmin):
             "email",
             "address",
         )}),
+        ("Booking & Help numbers", {"fields": (("booking_phone_1", "booking_phone_2"), ("help_phone_1", "help_phone_2"))}),
+        ("Live Rates marquees", {"fields": ("rates_marquee_top", "rates_marquee_bottom")}),
         ("Live Rates API", {"fields": ("goldrates_cloud_api_url", "goldrates_cloud_api_key")}),
-        ("Timing & Meta", {"fields": ("weekday_label", "weekday_time", "sunday_label", "sunday_time", "footer_text", "facebook", "instagram", "twitter", "youtube", "meta_keywords", "meta_description", "whatsapp_qr")}),
+        ("Business timings", {"description": "Shown on the website, app and live-rate announcement strip.", "fields": (("weekday_label", "weekday_time"), ("sunday_label", "sunday_time"))}),
+        ("Social & footer", {"fields": ("footer_text", "facebook", "instagram", "twitter", "youtube", "whatsapp_qr")}),
+        ("Search appearance", {"fields": ("meta_keywords", "meta_description")}),
     )
     def has_add_permission(self, request):
         return not WebsiteSettings.objects.exists()
@@ -497,6 +501,9 @@ from .models import ProductCategory, ProductSubCategory
 
 @admin.register(ProductCategory)
 class ProductCategoryAdmin(admin.ModelAdmin):
+    search_fields = ("title", "slug")
+    list_filter = ("is_active", "show_on_home")
+    list_per_page = 25
     list_display = ("title", "is_active", "show_on_home", "position")
     list_editable = ("show_on_home", "position", "is_active")
     prepopulated_fields = {"slug": ("title",)}
@@ -504,6 +511,8 @@ class ProductCategoryAdmin(admin.ModelAdmin):
 
 @admin.register(ProductSubCategory)
 class ProductSubCategoryAdmin(admin.ModelAdmin):
+    search_fields = ("title", "category__title")
+    list_select_related = ("category",)
     list_display = ("title", "category", "is_active", "position")
     list_filter = ("category", "is_active")
     list_editable = ("is_active", "position")
@@ -519,6 +528,15 @@ class ProductImageInline(admin.TabularInline):
 
 @admin.register(Product)
 class ProductAdmin(admin.ModelAdmin):
+    list_per_page = 25
+    list_select_related = ("category", "subcategory")
+    save_on_top = True
+    fieldsets = (
+        ("Product", {"fields": ("title", "slug", "category", "subcategory", "description")}),
+        ("Pricing & stock", {"fields": (("price", "old_price"), ("stock_quantity", "is_in_stock"), "is_active")}),
+        ("Metal & specifications", {"fields": (("metal_type", "purity"), "weight", "making_charges", "hallmark")}),
+        ("Delivery", {"fields": ("shipping_details",)}),
+    )
     list_display = ("title", "category", "subcategory", "metal_type", "purity", "price", "stock_quantity", "is_in_stock", "is_active")
     list_editable = ("price", "stock_quantity", "is_in_stock")
     search_fields = ("title", "slug")
@@ -533,8 +551,9 @@ class ProductAdmin(admin.ModelAdmin):
 
 @admin.register(BookingSettings)
 class BookingSettingsAdmin(admin.ModelAdmin):
+    list_display = ("__str__", "is_enabled", "allow_buy", "allow_sell")
     fieldsets = (
-        ("Bookings", {"fields": ("is_enabled", "allow_buy", "allow_sell", "rate_lock_seconds", "closed_message")}),
+        ("Bookings", {"description": "Control all bookings or Buy and Sell separately. Closed status appears automatically in the app marquee. Set closed_message to your own message.", "fields": ("is_enabled", "allow_buy", "allow_sell", "rate_lock_seconds", "closed_message")}),
         ("Quantity limits (grams)", {"fields": (("min_gold_grams", "max_gold_grams"), ("min_silver_grams", "max_silver_grams"))}),
         ("Daily limit", {"fields": ("max_amount_per_day",)}),
     )
@@ -564,6 +583,10 @@ def _notify_booking(booking):
 
 @admin.register(RateBooking)
 class RateBookingAdmin(admin.ModelAdmin):
+    list_per_page = 25
+    list_select_related = ("user",)
+    date_hierarchy = "created_at"
+    save_on_top = True
     list_display = ("id", "customer", "side", "rate_label", "quantity_grams", "rate", "amount", "status", "created_at")
     list_filter = ("status", "side", "metal", "created_at")
     search_fields = ("user__username", "user__first_name", "rate_label")
@@ -701,6 +724,9 @@ class OrderItemInline(admin.TabularInline):
 
 @admin.register(Order)
 class OrderAdmin(admin.ModelAdmin):
+    list_per_page = 25
+    list_select_related = ("user",)
+    save_on_top = True
     list_display = ("number", "name", "phone", "total", "payment_method", "payment_status", "fulfilment", "status", "created_at")
     list_filter = ("status", "payment_status", "payment_method", "fulfilment", "created_at")
     search_fields = ("number", "name", "phone", "user__username")
@@ -766,5 +792,51 @@ class OrderAdmin(admin.ModelAdmin):
 
     @admin.action(description="Mark payment as Paid (cash/at store)")
     def mark_paid(self, request, queryset):
-        count = queryset.exclude(payment_status=Order.PAYMENT_PAID).update(payment_status=Order.PAYMENT_PAID)
+        count = 0
+        for order in queryset.exclude(payment_status=Order.PAYMENT_PAID):
+            order.payment_status = Order.PAYMENT_PAID
+            order.save(update_fields=["payment_status", "updated_at"])
+            count += 1
         self.message_user(request, f"{count} order(s) marked paid.")
+
+
+from .models import RateAlertSettings, RateAlertState, RateAlertEvent
+
+
+@admin.register(RateAlertSettings)
+class RateAlertSettingsAdmin(admin.ModelAdmin):
+    list_display = ("__str__", "threshold", "is_enabled", "gold_enabled", "silver_enabled")
+
+    def get_form(self, request, obj=None, **kwargs):
+        form = super().get_form(request, obj, **kwargs)
+        form.base_fields["threshold"].label = "Alert on price change (₹)"
+        form.base_fields["threshold"].help_text = "For example, 500 sends an alert when Gold or Silver moves up or down by ₹500 from its previous alert. Minimum ₹1. Changes apply automatically to the running alert worker."
+        return form
+
+    fieldsets = (
+        ("Price movement alerts", {"description": "Alerts compare main sell rates with the previous alert. Gold uses 10 grams; Silver uses 1 kilogram. Requires the watch_rate_alerts server worker and Firebase credentials.", "fields": ("is_enabled", "threshold", "gold_enabled", "silver_enabled")}),
+    )
+
+    def has_add_permission(self, request):
+        return not RateAlertSettings.objects.exists()
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(RateAlertEvent)
+class RateAlertEventAdmin(admin.ModelAdmin):
+    list_display = ("created_at", "label", "previous_rate", "current_rate", "change", "status", "attempts", "sent_at")
+    list_filter = ("status", "rate_key")
+    search_fields = ("label",)
+    list_per_page = 25
+    readonly_fields = tuple(field.name for field in RateAlertEvent._meta.fields)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False

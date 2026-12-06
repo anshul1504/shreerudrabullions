@@ -17,10 +17,10 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -46,10 +46,10 @@ import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.Icon
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -59,6 +59,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -73,6 +76,7 @@ import androidx.core.text.HtmlCompat
 import androidx.navigation.NavHostController
 import com.shreerudra.bullion.data.Address
 import com.shreerudra.bullion.data.AddressInput
+import com.shreerudra.bullion.data.RazorpayPayments
 import com.shreerudra.bullion.data.ApiClient
 import com.shreerudra.bullion.data.CartRequest
 import com.shreerudra.bullion.data.CartStore
@@ -114,8 +118,9 @@ fun ProductTile(
     val scope = rememberCoroutineScope()
     Column(
         modifier
-            .clip(RoundedCornerShape(20.dp))
-            .background(Color.White)
+            .clip(RoundedCornerShape(16.dp))
+            .border(1.dp, Sr.Line, RoundedCornerShape(16.dp))
+            .background(Sr.Surface)
             .clickable(onClick = onClick),
     ) {
         Box {
@@ -124,7 +129,7 @@ fun ProductTile(
                 Text(
                     badge,
                     style = sans(11, Sr.Black, FontWeight.Bold),
-                    modifier = Modifier.padding(10.dp).clip(RoundedCornerShape(50)).background(Color.White).padding(horizontal = 10.dp, vertical = 3.dp),
+                    modifier = Modifier.padding(10.dp).clip(RoundedCornerShape(50)).background(Sr.Surface).padding(horizontal = 10.dp, vertical = 3.dp),
                 )
             }
             if (!inStock) {
@@ -136,19 +141,19 @@ fun ProductTile(
             }
         }
         Column(Modifier.padding(12.dp)) {
-            Text(category.uppercase(), style = sans(10, Sr.GoldDeep, FontWeight.Bold), maxLines = 1)
-            Text(title, style = serif(16), maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.height(40.dp))
+            Text(category.uppercase(), style = sans(10, Sr.Text, FontWeight.Medium), maxLines = 1)
+            Text(title, style = sans(14, Sr.Black, FontWeight.SemiBold), maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.heightIn(min = 42.dp))
             Spacer(Modifier.height(6.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(rupees(price), style = sans(15, Sr.Black, FontWeight.Bold))
+                    Text(rupees(price), style = sans(16, Sr.Black, FontWeight.SemiBold))
                     if (oldPrice.isNotBlank()) {
                         Text(rupees(oldPrice), style = sans(11, Sr.Text).copy(textDecoration = TextDecoration.LineThrough))
                     }
                 }
                 if (onAdd != null && inStock) {
                     Box(
-                        Modifier.size(36.dp).clip(CircleShape).background(Sr.Black).clickable {
+                        Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Sr.Night).clickable {
                             onAdd()
                             scope.launch { toaster.show("$title added to cart") }
                         },
@@ -175,7 +180,10 @@ fun ShopScreen(nav: NavHostController, initialQuery: String, initialMetal: Strin
     var sort by remember { mutableStateOf("new") }
     var inStockOnly by remember { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) {
+    var reload by remember { mutableStateOf(0) }
+    LaunchedEffect(reload) {
+        error = ""
+        all = null
         runCatching { ApiClient.shop.products(SessionStore.authHeader) }
             .onSuccess { all = it.products }
             .onFailure { error = it.friendly("Products are unavailable right now.") }
@@ -198,7 +206,7 @@ fun ShopScreen(nav: NavHostController, initialQuery: String, initialMetal: Strin
         }
 
     Column(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxWidth().background(Color.White).statusBarsPadding().padding(16.dp)) {
+        Column(Modifier.fillMaxWidth().background(Sr.Surface).padding(16.dp)) {
             Text("Shop", style = serif(28))
             Spacer(Modifier.height(10.dp))
             Row(
@@ -212,7 +220,7 @@ fun ShopScreen(nav: NavHostController, initialQuery: String, initialMetal: Strin
                     BasicTextField(query, { query = it }, singleLine = true, textStyle = sans(15, Sr.Black), modifier = Modifier.fillMaxWidth())
                 }
                 if (query.isNotEmpty()) {
-                    Icon(Icons.Filled.Close, "Clear", tint = Sr.Text, modifier = Modifier.clickable { query = "" })
+                    IconButton(onClick = { query = "" }) { Icon(Icons.Filled.Close, "Clear search", tint = Sr.Text) }
                 }
             }
             Spacer(Modifier.height(10.dp))
@@ -235,17 +243,20 @@ fun ShopScreen(nav: NavHostController, initialQuery: String, initialMetal: Strin
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("${shown.size} products", style = sans(13, Sr.Black, FontWeight.Bold), modifier = Modifier.weight(1f))
                     sorts.forEach { (key, label) ->
-                        Text(
-                            label,
-                            style = sans(12, if (sort == key) Sr.GoldDeep else Sr.Text, FontWeight.Bold),
-                            modifier = Modifier.clickable { sort = key }.padding(horizontal = 6.dp, vertical = 4.dp),
-                        )
+                        TextButton(onClick = { sort = key }, contentPadding = PaddingValues(horizontal = 6.dp)) {
+                            Text(label, style = sans(12, if (sort == key) Sr.GoldDeep else Sr.Text, FontWeight.SemiBold))
+                        }
                     }
                 }
             }
             when {
                 all == null && error.isBlank() -> item(span = { GridItemSpan(2) }) { Loading() }
-                error.isNotBlank() -> item(span = { GridItemSpan(2) }) { ErrorBox(error) }
+                error.isNotBlank() -> item(span = { GridItemSpan(2) }) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        ErrorBox(error)
+                        LineButton("Try again", Modifier.fillMaxWidth()) { reload++ }
+                    }
+                }
                 shown.isEmpty() -> item(span = { GridItemSpan(2) }) {
                     EmptyState(Icons.Filled.Search, "No products found", "Try another search or remove a filter.", "Clear filters") {
                         query = ""; metal = ""; inStockOnly = false
@@ -272,19 +283,31 @@ fun ProductScreen(nav: NavHostController, slug: String) {
     var product by remember { mutableStateOf<ProductDetail?>(null) }
     var error by remember { mutableStateOf("") }
     var qty by remember { mutableIntStateOf(1) }
-    LaunchedEffect(slug) {
+    var reload by remember { mutableIntStateOf(0) }
+    var supportPhone by remember { mutableStateOf("") }
+    var showImage by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        runCatching { ApiClient.shop.contact(SessionStore.authHeader) }.onSuccess { supportPhone = it.phone }
+    }
+    LaunchedEffect(slug, reload) {
+        error = ""
+        product = null
+        qty = 1
         runCatching { ApiClient.shop.product(SessionStore.authHeader, slug) }
             .onSuccess { product = it }
             .onFailure { error = it.friendly("This product is not available.") }
     }
 
-    Column(Modifier.fillMaxSize().background(Color.White)) {
-        TopBar("", onBack = { nav.popBackStack() }) {
+    Column(Modifier.fillMaxSize().background(Sr.Surface)) {
+        TopBar("Product details", onBack = { nav.popBackStack() }) {
             IconButton(onClick = { nav.openTab(Routes.CART) }) { Icon(Icons.Filled.ShoppingBag, "Cart", tint = Sr.Black) }
         }
         val p = product
         if (p == null) {
-            if (error.isNotBlank()) ErrorBox(error, Modifier.padding(18.dp)) else Loading()
+            if (error.isNotBlank()) Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                ErrorBox(error)
+                LineButton("Try again", Modifier.fillMaxWidth()) { reload++ }
+            } else Loading()
             return@Column
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
@@ -292,12 +315,22 @@ fun ProductScreen(nav: NavHostController, slug: String) {
             val pager = rememberPagerState { images.size }
             Box {
                 HorizontalPager(pager) { page ->
-                    RemoteImage(images[page], Modifier.fillMaxWidth().aspectRatio(1f))
+                    RemoteImage(images[page], Modifier.fillMaxWidth().aspectRatio(1f).clickable { showImage = true }, contentScale = ContentScale.Fit)
                 }
                 if (images.size > 1) {
                     Row(Modifier.align(Alignment.BottomCenter).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         images.indices.forEach { i ->
                             Box(Modifier.size(if (i == pager.currentPage) 18.dp else 7.dp, 7.dp).clip(CircleShape).background(if (i == pager.currentPage) Sr.Black else Color.White))
+                        }
+                    }
+                }
+            }
+            if (showImage && images[pager.currentPage].isNotBlank()) {
+                Dialog(onDismissRequest = { showImage = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+                    Box(Modifier.fillMaxSize().background(Sr.Night)) {
+                        RemoteImage(images[pager.currentPage], Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                        IconButton(onClick = { showImage = false }, modifier = Modifier.align(Alignment.TopEnd).padding(12.dp).background(Sr.Surface, CircleShape)) {
+                            Icon(Icons.Filled.Close, "Close enlarged image", tint = Sr.Black)
                         }
                     }
                 }
@@ -308,18 +341,22 @@ fun ProductScreen(nav: NavHostController, slug: String) {
                 Text(p.title, style = serif(26))
                 Spacer(Modifier.height(10.dp))
                 Row(verticalAlignment = Alignment.Bottom) {
-                    Text(rupees(p.price), style = serif(28))
+                    Text(rupees(p.price), style = sans(28, Sr.Black, FontWeight.SemiBold))
                     if (p.old_price.isNotBlank()) {
                         Spacer(Modifier.width(10.dp))
                         Text(rupees(p.old_price), style = sans(14).copy(textDecoration = TextDecoration.LineThrough), modifier = Modifier.padding(bottom = 4.dp))
                     }
                 }
-                Text(if (p.is_in_stock) "In stock · Price confirmed at today's rate" else "Out of stock", style = sans(13, if (p.is_in_stock) Sr.Buy else Sr.Sell, FontWeight.Bold))
+                Text("GST and delivery charges are calculated at checkout.", style = sans(12))
+                Spacer(Modifier.height(8.dp))
+                Text(if (p.is_in_stock) "Available to order" else "Out of stock", style = sans(13, if (p.is_in_stock) Sr.Buy else Sr.Sell, FontWeight.Bold))
                 Spacer(Modifier.height(16.dp))
                 val specs = listOfNotNull(
                     "Metal" to p.metal_type.replaceFirstChar { it.uppercase() },
                     p.purity.takeIf { it.isNotBlank() }?.let { "Purity" to it },
-                    p.weight.takeIf { it.isNotBlank() }?.let { "Weight" to "${it.trimEnd('0').trimEnd('.')} g" },
+                    (p.weight_grams.takeIf { it.isNotBlank() }
+                        ?: p.weight.toBigDecimalOrNull()?.multiply(java.math.BigDecimal("1000"))?.stripTrailingZeros()?.toPlainString())
+                        ?.let { "Weight" to "${it.toBigDecimalOrNull()?.stripTrailingZeros()?.toPlainString() ?: it} g" },
                     p.making_charges.takeIf { it.isNotBlank() }?.let { "Making" to rupees(it) },
                     p.hallmark.takeIf { it.isNotBlank() }?.let { "Certification" to it },
                 )
@@ -335,7 +372,7 @@ fun ProductScreen(nav: NavHostController, slug: String) {
                     }
                 }
                 Spacer(Modifier.height(8.dp))
-                InfoRow(Icons.Filled.Verified, "Certified purity, honest making charges")
+                InfoRow(Icons.Filled.Verified, "Review product specifications before ordering")
                 InfoRow(Icons.Filled.LocalShipping, "Secure delivery or pickup from our store")
                 val description = HtmlCompat.fromHtml(p.description, HtmlCompat.FROM_HTML_MODE_COMPACT).toString().trim()
                 if (description.isNotBlank()) {
@@ -344,30 +381,42 @@ fun ProductScreen(nav: NavHostController, slug: String) {
                     Spacer(Modifier.height(6.dp))
                     Text(description, style = sans(14))
                 }
+                if (p.shipping_details.isNotBlank()) {
+                    Spacer(Modifier.height(16.dp))
+                    Text("Delivery & collection", style = serif(20))
+                    Spacer(Modifier.height(6.dp))
+                    Text(HtmlCompat.fromHtml(p.shipping_details, HtmlCompat.FROM_HTML_MODE_COMPACT).toString().trim(), style = sans(14))
+                }
                 Spacer(Modifier.height(16.dp))
-                Text(
+                if (supportPhone.isNotBlank()) Text(
                     "Questions? Ask on WhatsApp",
                     style = sans(14, Sr.GoldDeep, FontWeight.Bold),
-                    modifier = Modifier.clickable { Links.whatsapp(context, "9755838625", "Hello, I am interested in ${p.title}") }.padding(vertical = 6.dp),
+                    modifier = Modifier.clickable { Links.whatsapp(context, supportPhone, "Hello, I am interested in ${p.title}") }.padding(vertical = 6.dp),
                 )
             }
         }
-        if (p.is_in_stock) {
-            Row(
-                Modifier.fillMaxWidth().background(Color.White).border(1.dp, Sr.Line).navigationBarsPadding().padding(14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                QtyStepper(qty, onChange = { qty = it })
-                DarkButton("Add", Modifier.weight(1f), icon = Icons.Filled.AddShoppingCart) {
-                    CartStore.add(p.slug, qty)
-                    scope.launch { toaster.show("${p.title} added to cart") }
+        if (p.is_in_stock && p.max_quantity > 0) {
+            Column(Modifier.fillMaxWidth().background(Sr.Surface).border(1.dp, Sr.Line).padding(horizontal = 16.dp, vertical = 10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Quantity", style = sans(12, Sr.Text), modifier = Modifier.weight(1f))
+                    QtyStepper(qty, max = p.max_quantity.coerceAtMost(CartStore.MAX_QTY), onChange = { qty = it })
                 }
-                GoldButton("Buy Now", Modifier.weight(1f)) {
-                    CartStore.add(p.slug, qty)
-                    nav.navigate("checkout")
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    DarkButton("Add to cart", Modifier.weight(1f), icon = Icons.Filled.AddShoppingCart) {
+                        CartStore.add(p.slug, qty)
+                        scope.launch { toaster.show("${p.title} added to cart") }
+                    }
+                    GoldButton("Buy now", Modifier.weight(1f)) {
+                        Auth.require("Login to checkout securely.") {
+                            CartStore.add(p.slug, qty)
+                            nav.navigate("checkout")
+                        }
+                    }
                 }
             }
+        } else {
+            Text("Contact our desk for availability and alternatives.", style = sans(13), modifier = Modifier.padding(16.dp))
         }
     }
 }
@@ -402,70 +451,118 @@ fun CartScreen(nav: NavHostController) {
     var error by remember { mutableStateOf("") }
     var couponInput by remember { mutableStateOf(CartStore.coupon) }
     var refresh by remember { mutableIntStateOf(0) }
+    var pricing by remember { mutableStateOf(false) }
 
     LaunchedEffect(cart, refresh) {
-        if (cart.isEmpty()) { priced = null; return@LaunchedEffect }
-        runCatching { ApiClient.shop.priceCart(CartRequest(cart, CartStore.coupon)) }
-            .onSuccess { priced = it; error = "" }
-            .onFailure { error = it.friendly("Could not load your cart.") }
+        if (cart.isEmpty()) { priced = null; error = ""; pricing = false; return@LaunchedEffect }
+        pricing = true
+        error = ""
+        try {
+            priced = ApiClient.shop.priceCart(CartRequest(cart, CartStore.coupon))
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            error = failure.friendly("Could not load your cart.")
+        } finally { pricing = false }
     }
 
-    Column(Modifier.fillMaxSize()) {
-        TopBar("My Cart", onBack = null)
-        if (cart.isEmpty()) {
-            EmptyState(Icons.Filled.ShoppingBag, "Your cart is empty", "Explore hallmark jewellery and bullion.", "Start Shopping") { nav.openTab("shop?q=&metal=") }
-            return@Column
+    Column(Modifier.fillMaxSize().background(Sr.Cream)) {
+        Row(Modifier.fillMaxWidth().background(Sr.Surface).padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("My Cart", style = serif(26))
+                Text("Review your selection", style = sans(12))
+            }
+            if (cart.isNotEmpty()) Text("${cart.sumOf { it.quantity }} items", style = sans(12, Sr.GoldDeep, FontWeight.SemiBold),
+                modifier = Modifier.clip(RoundedCornerShape(50)).background(Sr.GoldSoft).padding(horizontal = 12.dp, vertical = 7.dp))
         }
-        val p = priced
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (error.isNotBlank()) ErrorBox(error)
-            if (p == null) { Loading(); return@Column }
-            p.problems.forEach { ErrorBox(it) }
-            p.items.forEach { item ->
-                Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White).padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    RemoteImage(item.image, Modifier.size(76.dp).clip(RoundedCornerShape(14.dp)).clickable { nav.navigate("product/${item.slug}") })
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(item.title, style = serif(16), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text(if (item.in_stock) "${rupees(item.unit_price)} each" else "Out of stock", style = sans(12, if (item.in_stock) Sr.Text else Sr.Sell))
-                        Spacer(Modifier.height(6.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (item.in_stock) QtyStepper(item.quantity, max = item.available) { CartStore.set(item.slug, it) }
-                            Spacer(Modifier.weight(1f))
-                            Text(rupees(item.line_total), style = sans(15, Sr.Black, FontWeight.Bold))
+        if (cart.isEmpty()) {
+            Box(Modifier.weight(1f).fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Box(Modifier.size(92.dp).clip(CircleShape).background(Sr.GoldSoft), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Filled.ShoppingBag, null, tint = Sr.GoldDeep, modifier = Modifier.size(36.dp))
+                    }
+                    Text("Your cart is empty", style = serif(26), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    Text("Find something special in our collection.", style = sans(14), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    GoldButton("Start Shopping", Modifier.fillMaxWidth()) { nav.openTab("shop?q=&metal=") }
+                    TextButton(onClick = { nav.openTab(Routes.RATES) }) { Text("View Live Rates", style = sans(13, Sr.GoldDeep, FontWeight.SemiBold)) }
+                }
+            }
+        } else {
+            val p = priced
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                if (error.isNotBlank()) {
+                    ErrorBox(error)
+                    LineButton("Try again", Modifier.fillMaxWidth()) { refresh++ }
+                }
+                if (p == null && pricing) Loading()
+                p?.let {
+                    p.problems.forEach { problem -> ErrorBox(problem) }
+                    p.items.forEach { item ->
+                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Sr.Surface).border(1.dp, Sr.Line, RoundedCornerShape(16.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Row(verticalAlignment = Alignment.Top) {
+                                RemoteImage(item.image, Modifier.size(82.dp).clip(RoundedCornerShape(12.dp)).clickable { nav.navigate("product/${item.slug}") })
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f).padding(top = 3.dp)) {
+                                    Text(item.title, style = sans(15, Sr.Black, FontWeight.SemiBold), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    Spacer(Modifier.height(6.dp))
+                                    Text(if (item.in_stock) "In stock" else "Out of stock", style = sans(11, if (item.in_stock) Sr.GoldDeep else Sr.Sell))
+                                    Text(rupees(item.unit_price), style = sans(13), maxLines = 1)
+                                }
+                                IconButton(onClick = { CartStore.set(item.slug, 0) }, enabled = !pricing, modifier = Modifier.size(40.dp)) {
+                                    Icon(Icons.Filled.Close, UiLanguage.text("Remove"), tint = Sr.Text, modifier = Modifier.size(19.dp))
+                                }
+                            }
+                            Box(Modifier.fillMaxWidth().height(1.dp).background(Sr.Line))
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                val quantity = cart.firstOrNull { line -> line.product == item.slug }?.quantity ?: item.quantity
+                                Row(Modifier.clip(RoundedCornerShape(10.dp)).border(1.dp, Sr.Line, RoundedCornerShape(10.dp)), verticalAlignment = Alignment.CenterVertically) {
+                                    IconButton(onClick = { CartStore.set(item.slug, quantity - 1) }, enabled = !pricing && quantity > 1 && item.in_stock, modifier = Modifier.size(44.dp)) {
+                                        Icon(Icons.Filled.Remove, UiLanguage.text("Less"), tint = if (quantity > 1) Sr.Black else Sr.Text, modifier = Modifier.size(18.dp))
+                                    }
+                                    Text("$quantity", style = sans(14, Sr.Black, FontWeight.SemiBold), modifier = Modifier.width(24.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                                    IconButton(onClick = { CartStore.set(item.slug, quantity + 1) }, enabled = !pricing && item.in_stock && quantity < minOf(item.available, CartStore.MAX_QTY), modifier = Modifier.size(44.dp)) {
+                                        Icon(Icons.Filled.Add, UiLanguage.text("More"), tint = Sr.Black, modifier = Modifier.size(18.dp))
+                                    }
+                                }
+                                Spacer(Modifier.weight(1f))
+                                Text(rupees(item.line_total), style = sans(18, Sr.Black, FontWeight.SemiBold), maxLines = 1)
+                            }
                         }
                     }
-                    IconButton(onClick = { CartStore.set(item.slug, 0) }) { Icon(Icons.Filled.Delete, "Remove", tint = Sr.Text) }
+                    Card(padding = 14) {
+                        Text("Have a coupon?", style = sans(14, Sr.Black, FontWeight.SemiBold))
+                        Spacer(Modifier.height(10.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            SrField(couponInput, { couponInput = it.uppercase() }, "Coupon code", Modifier.weight(1f))
+                            Spacer(Modifier.width(10.dp))
+                            LineButton("Apply") { if (!pricing) { CartStore.coupon = couponInput; refresh++ } }
+                        }
+                        val msg = p.coupon_error.ifBlank { if (p.coupon.isNotBlank()) "Coupon ${p.coupon} applied." else "" }
+                        if (msg.isNotBlank()) Text(msg, style = sans(12, if (p.coupon_error.isNotBlank()) Sr.Sell else Sr.GoldDeep), modifier = Modifier.padding(top = 8.dp))
+                    }
+                    PriceSummary(p)
+                    if (p.order_note.isNotBlank()) Text(p.order_note, style = sans(12))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.Verified, null, tint = Sr.GoldDeep, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(7.dp))
+                        Text("Final prices verified at checkout", style = sans(11))
+                    }
+                    Spacer(Modifier.height(6.dp))
                 }
             }
-            Card {
-                Text("Coupon", style = serif(18))
-                Spacer(Modifier.height(8.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    SrField(couponInput, { couponInput = it.uppercase() }, "Coupon code", Modifier.weight(1f))
-                    Spacer(Modifier.width(8.dp))
-                    DarkButton("Apply") { CartStore.coupon = couponInput; refresh++ }
-                }
-                val msg = p.coupon_error.ifBlank { if (p.coupon.isNotBlank()) "Coupon ${p.coupon} applied." else "" }
-                if (msg.isNotBlank()) Text(msg, style = sans(12, if (p.coupon_error.isNotBlank()) Sr.Sell else Sr.Buy), modifier = Modifier.padding(top = 6.dp))
-            }
-            PriceSummary(p)
-            if (p.order_note.isNotBlank()) Text(p.order_note, style = sans(12))
-        }
-        if (p != null) {
-            Row(
-                Modifier.fillMaxWidth().background(Color.White).padding(14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text("Total", style = sans(12))
-                    Text(rupees(p.total), style = serif(22))
-                }
-                GoldButton("Checkout", Modifier.width(180.dp), enabled = p.shop_open && p.items.any { it.in_stock }) {
-                    Auth.require("Login or create a free account to place your order.") { nav.navigate("checkout") }
+            if (p != null) {
+                Column(Modifier.fillMaxWidth().background(Sr.Surface)) {
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(Sr.Line))
+                    Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Column(Modifier.weight(1f)) {
+                            Text(if (pricing) "Updating total..." else "Total", style = sans(11))
+                            Text(rupees(p.total), style = sans(22, Sr.Black, FontWeight.SemiBold), maxLines = 1)
+                        }
+                        GoldButton("Checkout", Modifier.weight(1f), loading = pricing,
+                            enabled = !pricing && error.isBlank() && p.shop_open && p.problems.isEmpty() && p.items.isNotEmpty() && p.items.all { it.in_stock }) {
+                            Auth.require("Login or create a free account to place your order.") { nav.navigate("checkout") }
+                        }
+                    }
                 }
             }
         }
@@ -492,6 +589,7 @@ fun PriceSummary(p: PricedCart) {
 
 @Composable
 fun CheckoutScreen(nav: NavHostController) {
+    val context = LocalContext.current
     val cart by CartStore.items.collectAsState()
     val scope = rememberCoroutineScope()
     var fulfilment by remember { mutableStateOf<String?>(null) }
@@ -523,7 +621,8 @@ fun CheckoutScreen(nav: NavHostController) {
             .onSuccess {
                 priced = it
                 if (fulfilment == null) fulfilment = it.fulfilment
-                if (it.payment_methods.none { m -> m.key == payment }) payment = it.payment_methods.firstOrNull()?.key
+                val supportedMethods = it.payment_methods
+                if (supportedMethods.none { method -> method.key == payment }) payment = supportedMethods.firstOrNull()?.key
                 error = it.problems.firstOrNull() ?: if (!it.shop_open) it.closed_message else ""
             }
             .onFailure { error = it.friendly("Could not load checkout.") }
@@ -598,15 +697,14 @@ fun CheckoutScreen(nav: NavHostController) {
             }
             PriceSummary(p)
         }
-        Row(Modifier.fillMaxWidth().background(Color.White).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().background(Sr.Surface).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Total", style = sans(12))
-                Text(rupees(p.total), style = serif(22))
+                Text(rupees(p.total), style = sans(22, Sr.Black, FontWeight.SemiBold))
             }
             GoldButton("Place Order", Modifier.width(190.dp), loading = placing, enabled = p.shop_open && payment != null) {
                 val f = fulfilment ?: return@GoldButton
                 val pay = payment ?: return@GoldButton
-                if (pay == "online") { error = "Online payment opens in the next app update. Please choose another method."; return@GoldButton }
                 val useSaved = f == "delivery" && addressId != null
                 val request = OrderRequest(
                     items = cart,
@@ -625,6 +723,10 @@ fun CheckoutScreen(nav: NavHostController) {
                         .onSuccess {
                             CartStore.clear()
                             nav.navigate("order/${it.order.id}?placed=true") { popUpTo(Routes.CART) }
+                            it.payment?.let { paymentDetails ->
+                                runCatching { RazorpayPayments.open(context, it.order.id, paymentDetails) }
+                                    .onFailure { failure -> RazorpayPayments.finish(context, it.order.id, failure.message ?: "Open this order to retry payment.") }
+                            }
                         }
                         .onFailure { error = it.friendly("Could not place the order.") }
                     placing = false
@@ -637,7 +739,7 @@ fun CheckoutScreen(nav: NavHostController) {
 @Composable
 private fun StepTitle(number: Int, title: String) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 10.dp)) {
-        Box(Modifier.size(28.dp).clip(CircleShape).background(Sr.Black), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(28.dp).clip(CircleShape).background(Sr.Night), contentAlignment = Alignment.Center) {
             Text("$number", style = sans(13, Sr.Gold, FontWeight.Bold))
         }
         Spacer(Modifier.width(10.dp))
@@ -652,7 +754,7 @@ private fun Choice(title: String, subtitle: String, selected: Boolean, onClick: 
             .fillMaxWidth()
             .padding(vertical = 4.dp)
             .clip(RoundedCornerShape(14.dp))
-            .background(if (selected) Sr.GoldSoft else Color.White)
+            .background(if (selected) Sr.GoldSoft else Sr.Surface)
             .border(1.dp, if (selected) Sr.GoldDeep else Sr.Line, RoundedCornerShape(14.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 6.dp, vertical = 4.dp),
@@ -673,10 +775,13 @@ private val pickupSteps = listOf("placed" to "Placed", "confirmed" to "Confirmed
 
 @Composable
 fun OrderScreen(nav: NavHostController, id: Int, placed: Boolean) {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val paymentOutcome by RazorpayPayments.outcome.collectAsState()
+    var reload by remember { mutableIntStateOf(0) }
     var order by remember { mutableStateOf<Order?>(null) }
     var error by remember { mutableStateOf("") }
-    LaunchedEffect(id) {
+    LaunchedEffect(id, paymentOutcome, reload) {
         runCatching { ApiClient.shop.order(SessionStore.authorization, id) }
             .onSuccess { order = it }
             .onFailure { error = it.friendly("Could not load the order.") }
@@ -688,7 +793,7 @@ fun OrderScreen(nav: NavHostController, id: Int, placed: Boolean) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             if (placed) {
                 Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color(0xFFF1FAF5)).padding(20.dp),
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(if (Appearance.dark) Color(0xFF163327) else Color(0xFFF1FAF5)).padding(20.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     IconCircle(Icons.Filled.Verified, size = 60, dark = false)
@@ -700,7 +805,7 @@ fun OrderScreen(nav: NavHostController, id: Int, placed: Boolean) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Eyebrow("Order")
-                    Text(o.number, style = serif(24))
+                    Text(o.number, style = sans(24, Sr.Black, FontWeight.SemiBold))
                 }
                 StatusPill(o.status_label, o.status)
             }
@@ -713,7 +818,7 @@ fun OrderScreen(nav: NavHostController, id: Int, placed: Boolean) {
                     steps.forEachIndexed { i, (_, label) ->
                         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                             Box(
-                                Modifier.size(28.dp).clip(CircleShape).background(if (i <= at) Sr.Black else Sr.GoldSoft),
+                                Modifier.size(28.dp).clip(CircleShape).background(if (i <= at) Sr.Night else Sr.GoldSoft),
                                 contentAlignment = Alignment.Center,
                             ) { Text(if (i <= at) "✓" else "${i + 1}", style = sans(12, if (i <= at) Sr.Gold else Sr.Text, FontWeight.Bold)) }
                             Text(label, style = sans(10, if (i == at) Sr.Black else Sr.Text, if (i == at) FontWeight.Bold else FontWeight.Normal))
@@ -749,6 +854,16 @@ fun OrderScreen(nav: NavHostController, id: Int, placed: Boolean) {
                 Spacer(Modifier.height(8.dp))
                 Text("Payment: ${o.payment_method_label} (${o.payment_status_label})", style = sans(13))
             }
+            if (paymentOutcome?.orderId == id) {
+                Text(paymentOutcome?.message.orEmpty(), style = sans(13), modifier = Modifier.padding(vertical = 6.dp))
+            }
+            if (o.needs_payment && o.payment != null && o.status != "cancelled") {
+                GoldButton("Pay securely", Modifier.fillMaxWidth()) {
+                    runCatching { RazorpayPayments.open(context, o.id, o.payment) }
+                        .onFailure { error = it.message ?: "Payment screen is unavailable." }
+                }
+            }
+            LineButton("Refresh status", Modifier.fillMaxWidth()) { reload++ }
             if (o.can_cancel) {
                 LineButton("Cancel Order", Modifier.fillMaxWidth(), color = Sr.Sell) {
                     scope.launch {

@@ -100,7 +100,8 @@
         if (!step) return;
         e.preventDefault();
         var input = step.closest("[data-qty]").querySelector("input");
-        var value = Math.min(MAX_QTY, Math.max(1, (parseInt(input.value, 10) || 1) + parseInt(step.getAttribute("data-step"), 10)));
+        var maximum = Math.min(MAX_QTY, parseInt(input.max, 10) || MAX_QTY);
+        var value = Math.min(maximum, Math.max(1, (parseInt(input.value, 10) || 1) + parseInt(step.getAttribute("data-step"), 10)));
         input.value = value;
         input.dispatchEvent(new Event("change", {bubbles: true}));
     });

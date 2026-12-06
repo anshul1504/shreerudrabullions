@@ -1,0 +1,34 @@
+{% extends "admin/index.html" %}
+{% load i18n jazzmin admin_overview log %}
+{% block content_title %}Business overview{% endblock %}
+{% block content %}
+{% business_overview as overview %}
+{% get_side_menu using="app_list" as dashboard_list %}
+<div class="sr-admin-dashboard">
+    <section class="sr-admin-welcome">
+        <div><span class="sr-admin-eyebrow">SHREE RUDRA · BUSINESS DESK</span><h2>Welcome back, {{ user.first_name|default:user.username }}.</h2><p>Your orders, bookings and catalogue, in one place.</p></div>
+        <a href="/" target="_blank" rel="noopener" class="btn btn-outline-light">View website <i class="fas fa-arrow-right ml-2" aria-hidden="true"></i></a>
+    </section>
+    {% if overview.cards %}<section class="sr-admin-metrics" aria-label="Business totals">
+    {% for card in overview.cards %}<a class="sr-admin-metric" href="{{ card.url }}"><span><i class="{{ card.icon }}" aria-hidden="true"></i>{{ card.label }}</span><strong>{{ card.count }}</strong><small>{{ card.detail }}</small></a>{% endfor %}
+    </section>{% endif %}
+    <div class="sr-admin-dashboard-grid">
+        <section>
+        {% if overview.orders %}
+            <div class="card"><div class="card-header"><h3 class="card-title">Latest orders</h3></div><div class="table-responsive"><table class="table sr-admin-orders"><thead><tr><th>Order / Customer</th><th>Total</th><th>Status</th></tr></thead><tbody>
+            {% for order in overview.orders %}<tr><td><a href="{{ order.url }}">{{ order.number }}</a><small class="d-block text-muted">{{ order.customer }}</small></td><td>₹ {{ order.total|floatformat:2 }}</td><td><span class="sr-admin-status">{{ order.status }}</span></td></tr>{% endfor %}
+            </tbody></table></div></div>
+        {% endif %}
+        {% for app in dashboard_list %}
+            <div class="card"><div class="card-header"><h3 class="card-title">{{ app.name }} management</h3></div><div class="sr-admin-models">
+            {% for model in app.models %}<div class="sr-admin-model"><div><i class="{{ model.icon|default:'fas fa-circle' }}" aria-hidden="true"></i>{% if model.url %}<a href="{{ model.url }}">{{ model.name }}</a>{% else %}<span>{{ model.name }}</span>{% endif %}</div>{% if model.add_url %}<a class="sr-admin-add" href="{{ model.add_url }}" aria-label="Add {{ model.name }}"><i class="fas fa-plus" aria-hidden="true"></i> Add</a>{% endif %}</div>{% endfor %}
+            </div></div>
+        {% empty %}<div class="card card-body">No management sections are available for this account. Contact your administrator for access.</div>{% endfor %}
+        </section>
+        <aside class="card sr-admin-activity"><div class="card-header"><h3 class="card-title">Your recent activity</h3></div><div class="card-body">
+            {% get_admin_log 8 as admin_log for_user user %}
+            {% for entry in admin_log %}<div class="sr-admin-activity-item"><span class="sr-admin-activity-dot"></span><div>{% if entry.is_deletion or not entry.get_admin_url %}<strong>{{ entry.object_repr }}</strong>{% else %}<a href="{{ entry.get_admin_url }}">{{ entry.object_repr }}</a>{% endif %}<small>{{ entry.action_time|timesince }} ago · {% if entry.is_addition %}Added{% elif entry.is_deletion %}Deleted{% else %}Updated{% endif %}</small></div></div>{% empty %}<p class="text-muted mb-0">Your latest changes will appear here.</p>{% endfor %}
+        </div></aside>
+    </div>
+</div>
+{% endblock %}

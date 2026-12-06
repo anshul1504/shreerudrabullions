@@ -51,6 +51,7 @@ interface ApiService {
     @GET("about/")
     suspend fun about(@Header("Authorization") authorization: String): AboutInfo
 
+    @retrofit2.http.Headers("Cache-Control: no-cache, no-store")
     @GET("live-rates/")
     suspend fun liveRates(@Header("Authorization") authorization: String): LiveRatesResponse
 

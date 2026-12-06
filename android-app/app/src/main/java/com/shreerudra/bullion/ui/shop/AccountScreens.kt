@@ -1,5 +1,7 @@
 package com.shreerudra.bullion.ui.shop
 
+import android.net.Uri
+
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -15,7 +17,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -43,7 +44,6 @@ import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material.icons.outlined.SupportAgent
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -88,7 +88,7 @@ fun AccountScreen(nav: NavHostController) {
     var confirmLogout by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Column(
-            Modifier.fillMaxWidth().background(Sr.DarkGradient).statusBarsPadding().padding(22.dp),
+            Modifier.fillMaxWidth().background(Sr.DarkGradient).padding(22.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Image(painterResource(R.drawable.app_logo), null, modifier = Modifier.size(58.dp).clip(CircleShape))
@@ -111,6 +111,7 @@ fun AccountScreen(nav: NavHostController) {
             }
         }
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            PreferencesMenu()
             MenuGroup {
                 MenuRow(Icons.Filled.ShoppingBag, "My Orders") { Auth.require("Login to see your orders.") { nav.navigate("orders") } }
                 MenuRow(Icons.Filled.ShowChart, "Rate Bookings") { Auth.require("Login to see your bookings.") { nav.navigate("bookings") } }
@@ -125,7 +126,6 @@ fun AccountScreen(nav: NavHostController) {
             if (Auth.loggedIn) {
                 MenuGroup {
                     MenuRow(Icons.AutoMirrored.Filled.Logout, "Logout") { confirmLogout = true }
-                    MenuRow(Icons.Filled.DeleteForever, "Delete Account", color = Sr.Sell, last = true) { nav.navigate("delete-account") }
                 }
             }
             Text("Version ${BuildConfig.VERSION_NAME} · Developed by The Webfix", style = sans(11), modifier = Modifier.align(Alignment.CenterHorizontally))
@@ -144,7 +144,7 @@ fun AccountScreen(nav: NavHostController) {
 
 @Composable
 private fun MenuGroup(content: @Composable () -> Unit) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White)) { content() }
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Sr.Surface)) { content() }
 }
 
 @Composable
@@ -156,7 +156,7 @@ private fun MenuRow(icon: ImageVector, label: String, color: Color = Sr.Black, l
         ) {
             IconCircle(icon, size = 38, dark = false)
             Spacer(Modifier.width(12.dp))
-            Text(label, style = sans(15, color, FontWeight.Bold), modifier = Modifier.weight(1f))
+            Text(label, style = sans(14, color, FontWeight.Medium), modifier = Modifier.weight(1f))
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Sr.Text)
         }
         if (!last) Box(Modifier.fillMaxWidth().padding(start = 66.dp).height(1.dp).background(Sr.Line))
@@ -175,6 +175,7 @@ private fun <T> LoadList(
     var error by remember { mutableStateOf("") }
     var version by remember { mutableStateOf(0) }
     LaunchedEffect(version) {
+        error = ""
         runCatching { load() }
             .onSuccess { items = it; error = "" }
             .onFailure { error = it.friendly() }
@@ -183,7 +184,10 @@ private fun <T> LoadList(
         TopBar(title, onBack = { nav.popBackStack() })
         val list = items
         when {
-            error.isNotBlank() -> ErrorBox(error, Modifier.padding(16.dp))
+            error.isNotBlank() -> Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                ErrorBox(error)
+                LineButton("Try again", Modifier.fillMaxWidth()) { version++ }
+            }
             list == null -> Loading()
             list.isEmpty() -> empty()
             else -> LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -203,7 +207,7 @@ fun OrdersScreen(nav: NavHostController) {
         Card(Modifier.clickable { nav.navigate("order/${o.id}") }) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(o.number, style = serif(18))
+                    Text(o.number, style = sans(18, Sr.Black, FontWeight.SemiBold))
                     Text("${o.item_count} item(s) · ${o.fulfilment_label}", style = sans(12))
                 }
                 StatusPill(o.status_label, o.status)
@@ -239,8 +243,8 @@ fun BookingsScreen(nav: NavHostController) {
             Spacer(Modifier.height(10.dp))
             Row {
                 Fig("Quantity", grams(b.quantity_grams), Modifier.weight(1f))
-                Fig("Rate / ${b.unit}", rupees(b.rate), Modifier.weight(1f))
-                Fig("Amount", rupees(b.amount), Modifier.weight(1f))
+                Fig("Rate / ${b.unit}", ratePrice(b.rate), Modifier.weight(1f))
+                Fig("Amount", rupees(b.amount).replace(",", ""), Modifier.weight(1f))
             }
             if (b.admin_note.isNotBlank()) Text(b.admin_note, style = sans(12, Sr.Black), modifier = Modifier.padding(top = 8.dp))
             if (b.status == "pending") {
@@ -297,7 +301,7 @@ fun AboutScreen(nav: NavHostController) {
         TopBar("About Us", onBack = { nav.popBackStack() })
         val a = about ?: run { Loading(); return@Column }
         Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Box(Modifier.fillMaxWidth().height(220.dp).clip(RoundedCornerShape(24.dp))) {
+            Box(Modifier.fillMaxWidth().height(220.dp).clip(RoundedCornerShape(16.dp))) {
                 RemoteImage(a.who_image.ifBlank { a.header_background }, Modifier.fillMaxSize())
                 Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Color(0xE6080706)))))
                 Column(Modifier.align(Alignment.BottomStart).padding(18.dp)) {
@@ -308,8 +312,8 @@ fun AboutScreen(nav: NavHostController) {
             Text(html(a.who_description), style = sans(15))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 listOf("Live" to "Rates every 3s", "999" to "Pure gold & silver", "100%" to "Transparent").forEach { (big, small) ->
-                    Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(Color.White).padding(12.dp)) {
-                        Text(big, style = serif(22))
+                    Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(Sr.Surface).padding(12.dp)) {
+                        Text(big, style = sans(22, Sr.Black, FontWeight.SemiBold))
                         Text(small, style = sans(11))
                     }
                 }
@@ -345,7 +349,9 @@ fun ContactScreen(nav: NavHostController) {
         TopBar("Contact & Support", onBack = { nav.popBackStack() })
         Column(Modifier.verticalScroll(rememberScrollState()).imePadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             val phones = info?.footer_phone_numbers.orEmpty().ifEmpty { listOfNotNull(info?.phone?.takeIf { it.isNotBlank() }) }
-            phones.forEach { phone ->
+            if (info?.booking_phone_numbers.orEmpty().isNotEmpty() || info?.help_phone_numbers.orEmpty().isNotEmpty()) {
+                Card { TradingContacts(info?.booking_phone_numbers.orEmpty(), info?.help_phone_numbers.orEmpty()) }
+            } else phones.forEach { phone ->
                 Card(Modifier.clickable { Links.dial(context, phone) }) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconCircle(Icons.Filled.Call)
@@ -421,6 +427,10 @@ fun ChatScreen(nav: NavHostController) {
     var typing by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
 
+    LaunchedEffect(messages.size, typing) {
+        if (messages.isNotEmpty()) listState.animateScrollToItem(messages.lastIndex + if (typing) 1 else 0)
+    }
+
     fun send(text: String) {
         val clean = text.trim()
         if (clean.isBlank() || typing) return
@@ -428,7 +438,6 @@ fun ChatScreen(nav: NavHostController) {
         input = ""
         typing = true
         scope.launch {
-            listState.animateScrollToItem(messages.size)
             runCatching { ApiClient.shop.chat(SessionStore.authHeader, ChatRequest(clean)) }
                 .onSuccess {
                     messages += ChatMessage(false, it.reply, it.links, it.products)
@@ -436,7 +445,6 @@ fun ChatScreen(nav: NavHostController) {
                 }
                 .onFailure { messages += ChatMessage(false, it.friendly("I could not reach the desk right now. Please try again.")) }
             typing = false
-            listState.animateScrollToItem(messages.size)
         }
     }
 
@@ -448,6 +456,19 @@ fun ChatScreen(nav: NavHostController) {
             url.startsWith("app://bookings") -> Auth.require("Login to see your bookings.") { nav.navigate("bookings") }
             url.startsWith("app://contact") -> nav.navigate("contact")
             url.startsWith("app://product/") -> nav.navigate("product/${url.removePrefix("app://product/")}")
+            url.startsWith("/bullion-rates") -> nav.openTab(Routes.RATES)
+            url.startsWith("/account/#bookings") -> Auth.require("Login to see your bookings.") { nav.navigate("bookings") }
+            url.startsWith("/account") -> nav.openTab(Routes.ACCOUNT)
+            url.startsWith("/category") || url.startsWith("/shop") -> {
+                val query = Uri.parse(url).getQueryParameter("q").orEmpty()
+                nav.openTab("shop?q=${Uri.encode(query)}&metal=")
+            }
+            url.startsWith("/product/") -> nav.navigate("product/${url.removePrefix("/product/").trimEnd('/')}")
+            url.startsWith("/orders/") -> url.removePrefix("/orders/").trimEnd('/').toIntOrNull()?.let { id ->
+                Auth.require("Login to see your order.") { nav.navigate("order/$id?placed=false") }
+            }
+            url.startsWith("/cart") -> nav.openTab(Routes.CART)
+            url.startsWith("/contact") -> nav.navigate("contact")
             url.startsWith("/") -> Links.open(context, siteUrl + url.removePrefix("/"))
             else -> Links.open(context, url)
         }
@@ -469,12 +490,12 @@ fun ChatScreen(nav: NavHostController) {
                         modifier = Modifier
                             .widthIn(max = 300.dp)
                             .clip(RoundedCornerShape(18.dp))
-                            .background(if (m.fromUser) Sr.Black else Color.White)
+                            .background(if (m.fromUser) Sr.Night else Sr.Surface)
                             .padding(horizontal = 14.dp, vertical = 10.dp),
                     )
                     m.products.forEach { p ->
                         Row(
-                            Modifier.padding(top = 6.dp).widthIn(max = 300.dp).clip(RoundedCornerShape(14.dp)).background(Color.White)
+                            Modifier.padding(top = 6.dp).widthIn(max = 300.dp).clip(RoundedCornerShape(14.dp)).background(Sr.Surface)
                                 .clickable { nav.navigate("product/${p.slug}") }.padding(8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -502,12 +523,12 @@ fun ChatScreen(nav: NavHostController) {
             items(suggestions) { s -> Chip(s, false) { send(s) } }
         }
         Row(
-            Modifier.fillMaxWidth().background(Color.White).padding(12.dp),
+            Modifier.fillMaxWidth().background(Sr.Surface).padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.weight(1f).clip(RoundedCornerShape(50)).background(Sr.Cream).padding(horizontal = 16.dp, vertical = 12.dp)) {
                 if (input.isEmpty()) Text("Type your question...", style = sans(14))
-                BasicTextField(input, { input = it }, textStyle = sans(15, Sr.Black), singleLine = true, modifier = Modifier.fillMaxWidth())
+                BasicTextField(input, { input = it.take(500) }, textStyle = sans(15, Sr.Black), singleLine = true, modifier = Modifier.fillMaxWidth())
             }
             Spacer(Modifier.width(8.dp))
             Box(

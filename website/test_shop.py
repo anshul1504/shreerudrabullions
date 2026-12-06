@@ -1,5 +1,6 @@
 import hashlib
 import hmac
+import json
 from decimal import Decimal
 from unittest.mock import patch
 
@@ -186,7 +187,8 @@ class RazorpayTests(ShopTestCase):
         order_id = self.place_online().data["order"]["id"]
         signature = hmac.new(b"secret123", b"order_RZP1|pay_1", hashlib.sha256).hexdigest()
 
-        response = self.client.post(
+        with patch("website.shop_api.fetch_razorpay_payment", return_value={"id": "pay_1", "order_id": "order_RZP1", "amount": 1040000, "currency": "INR", "status": "captured"}):
+            response = self.client.post(
             f"/api/v1/orders/{order_id}/verify-payment/",
             {"razorpay_payment_id": "pay_1", "razorpay_signature": signature},
             format="json",
@@ -205,7 +207,67 @@ class RazorpayTests(ShopTestCase):
         )
 
         self.assertEqual(response.status_code, 400)
-        self.assertEqual(Order.objects.get().payment_status, Order.PAYMENT_FAILED)
+        self.assertEqual(Order.objects.get().payment_status, Order.PAYMENT_PENDING)
+    def test_invalid_signature_cannot_downgrade_paid_order(self):
+        order_id = self.place_online().data["order"]["id"]
+        Order.objects.filter(pk=order_id).update(payment_status=Order.PAYMENT_PAID, razorpay_payment_id="pay_original")
+        response = self.client.post(f"/api/v1/orders/{order_id}/verify-payment/", {"razorpay_payment_id": "pay_fake", "razorpay_signature": "bad"}, format="json")
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(Order.objects.get().payment_status, Order.PAYMENT_PAID)
+
+    def test_signed_but_uncaptured_payment_stays_pending(self):
+        order_id = self.place_online().data["order"]["id"]
+        signature = hmac.new(b"secret123", b"order_RZP1|pay_1", hashlib.sha256).hexdigest()
+        with patch("website.shop_api.fetch_razorpay_payment", return_value={"id": "pay_1", "order_id": "order_RZP1", "amount": 1040000, "currency": "INR", "status": "authorized"}):
+            response = self.client.post(f"/api/v1/orders/{order_id}/verify-payment/", {"razorpay_payment_id": "pay_1", "razorpay_signature": signature}, format="json")
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(Order.objects.get().payment_status, Order.PAYMENT_PENDING)
+
+    def test_captured_payment_amount_must_match(self):
+        order_id = self.place_online().data["order"]["id"]
+        signature = hmac.new(b"secret123", b"order_RZP1|pay_1", hashlib.sha256).hexdigest()
+        with patch("website.shop_api.fetch_razorpay_payment", return_value={"id": "pay_1", "order_id": "order_RZP1", "amount": 1, "currency": "INR", "status": "captured"}):
+            response = self.client.post(f"/api/v1/orders/{order_id}/verify-payment/", {"razorpay_payment_id": "pay_1", "razorpay_signature": signature}, format="json")
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(Order.objects.get().payment_status, Order.PAYMENT_PENDING)
+
+
+@override_settings(RAZORPAY_WEBHOOK_SECRET="test-webhook-only")
+class WebhookTests(ShopTestCase):
+    def setUp(self):
+        super().setUp()
+        self.order_record = Order.objects.create(user=self.user, subtotal=100, total=100, name="Tester", phone="9876543210", payment_method="online", razorpay_order_id="order_webhook")
+
+    def webhook(self, event="payment.captured", **changes):
+        payment = {"id": "pay_webhook", "order_id": "order_webhook", "amount": 10000, "currency": "INR", "status": "captured", **changes}
+        raw = json.dumps({"event": event, "payload": {"payment": {"entity": payment}}})
+        signature = hmac.new(b"test-webhook-only", raw.encode(), hashlib.sha256).hexdigest()
+        return self.client.post("/api/v1/payments/razorpay/webhook/", raw, content_type="application/json", HTTP_X_RAZORPAY_SIGNATURE=signature)
+
+    def test_capture_and_retry_are_idempotent(self):
+        self.assertEqual(self.webhook().status_code, 200)
+        self.assertEqual(self.webhook().status_code, 200)
+        self.order_record.refresh_from_db()
+        self.assertEqual(self.order_record.payment_status, Order.PAYMENT_PAID)
+        self.assertEqual(self.order_record.razorpay_payment_id, "pay_webhook")
+
+    def test_bad_webhook_signature_is_rejected(self):
+        response = self.client.post("/api/v1/payments/razorpay/webhook/", '{}', content_type="application/json", HTTP_X_RAZORPAY_SIGNATURE="bad")
+        self.assertEqual(response.status_code, 400)
+        self.order_record.refresh_from_db()
+        self.assertEqual(self.order_record.payment_status, Order.PAYMENT_PENDING)
+
+    def test_wrong_amount_cannot_mark_paid(self):
+        self.assertEqual(self.webhook(amount=1).status_code, 400)
+        self.order_record.refresh_from_db()
+        self.assertEqual(self.order_record.payment_status, Order.PAYMENT_PENDING)
+
+    def test_late_failure_does_not_downgrade_paid(self):
+        self.webhook()
+        self.assertEqual(self.webhook(event="payment.failed", status="failed").status_code, 200)
+        self.order_record.refresh_from_db()
+        self.assertEqual(self.order_record.payment_status, Order.PAYMENT_PAID)
+
 
 
 class AddressTests(ShopTestCase):

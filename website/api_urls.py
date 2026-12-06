@@ -1,7 +1,7 @@
 from django.urls import path
 from rest_framework_simplejwt.views import TokenRefreshView
 
-from . import api_views, booking_api, shop_api
+from . import api_views, booking_api, chat_api, shop_api
 
 app_name = "website_api"
 
@@ -22,12 +22,14 @@ urlpatterns = [
     path("products/<slug:slug>/", api_views.ProductDetailAPIView.as_view(), name="product_detail"),
     path("contact/", api_views.ContactAPIView.as_view(), name="contact"),
     path("privacy-policy/", api_views.PrivacyPolicyAPIView.as_view(), name="privacy_policy"),
+    path("chat/", chat_api.ChatAPIView.as_view(), name="chat"),
     path("shop/settings/", shop_api.ShopSettingsAPIView.as_view(), name="shop_settings"),
     path("cart/price/", shop_api.CartPriceAPIView.as_view(), name="cart_price"),
     path("orders/", shop_api.OrderListCreateAPIView.as_view(), name="orders"),
     path("orders/<int:pk>/", shop_api.OrderDetailAPIView.as_view(), name="order_detail"),
     path("orders/<int:pk>/cancel/", shop_api.OrderCancelAPIView.as_view(), name="order_cancel"),
     path("orders/<int:pk>/verify-payment/", shop_api.OrderVerifyPaymentAPIView.as_view(), name="order_verify_payment"),
+    path("payments/razorpay/webhook/", shop_api.RazorpayWebhookAPIView.as_view(), name="razorpay_webhook"),
     path("addresses/", shop_api.AddressListCreateAPIView.as_view(), name="addresses"),
     path("addresses/<int:pk>/", shop_api.AddressDeleteAPIView.as_view(), name="address_delete"),
     path("bookings/", booking_api.BookingListCreateAPIView.as_view(), name="bookings"),

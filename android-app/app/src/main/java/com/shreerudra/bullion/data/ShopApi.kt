@@ -60,6 +60,9 @@ interface ShopApiService {
     @GET("orders/{id}/")
     suspend fun order(@Header("Authorization") auth: String, @Path("id") id: Int): Order
 
+    @POST("orders/{id}/verify-payment/")
+    suspend fun verifyPayment(@Header("Authorization") auth: String, @Path("id") id: Int, @Body request: PaymentVerification): OrderCreated
+
     @POST("orders/{id}/cancel/")
     suspend fun cancelOrder(@Header("Authorization") auth: String, @Path("id") id: Int): OrderCreated
 
@@ -210,6 +213,8 @@ data class Order(
     val fulfilment: String,
     val fulfilment_label: String,
     val payment_method_label: String,
+    val needs_payment: Boolean = false,
+    val payment: CheckoutPayment? = null,
     val payment_status: String,
     val payment_status_label: String,
     val subtotal: String,
@@ -231,7 +236,14 @@ data class Order(
     val items: List<OrderItem> = emptyList(),
 )
 
-data class OrderCreated(val message: String = "", val order: Order)
+data class OrderCreated(val message: String = "", val order: Order, val payment: CheckoutPayment? = null)
+
+data class CheckoutPayment(
+    val key: String, val order_id: String, val amount: Long, val currency: String = "INR",
+    val name: String = "Shree Rudra Bullion", val description: String = "",
+    val prefill: Map<String, String> = emptyMap(),
+)
+data class PaymentVerification(val razorpay_payment_id: String, val razorpay_signature: String)
 
 data class OrderList(val orders: List<Order> = emptyList())
 

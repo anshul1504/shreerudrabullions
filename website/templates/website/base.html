@@ -24,7 +24,7 @@
     <link rel="stylesheet" href="{% static 'website/cignet/css/animate.css' %}">
     <link rel="stylesheet" href="{% static 'website/cignet/css/magnific-popup.css' %}">
     <link rel="stylesheet" href="{% static 'website/cignet/css/custom.css' %}">
-    <link rel="stylesheet" href="{% static 'website/sr-theme.css' %}?v=2026120401">
+    <link rel="stylesheet" href="{% static 'website/sr-theme.css' %}?v=2026120405">
     {% block extra_head %}{% endblock %}
 </head>
 <body>
@@ -261,6 +261,7 @@
     <a href="tel:{{ site.phone }}" class="sr-float sr-float-call" title="Call now" aria-label="Call now"><i class="fa-solid fa-phone"></i></a>
     {% endif %}
 
+    {% include 'website/partials/chat_widget.html' %}
     {% include 'website/partials/auth_modal.html' %}
     {% include 'website/partials/booking_modal.html' %}
 
@@ -322,7 +323,8 @@
 })();
 </script>
 <script src="{% static 'website/sr-booking.js' %}?v=2026120401"></script>
-<script src="{% static 'website/sr-shop.js' %}?v=2026120401"></script>
+<script src="{% static 'website/sr-shop.js' %}?v=2026120402"></script>
+<script src="{% static 'website/sr-chat.js' %}?v=2026120401"></script>
 {% block extra_js %}{% endblock %}
 
 {% if not debug %}

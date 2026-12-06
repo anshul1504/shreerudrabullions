@@ -1,0 +1,313 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+<string-array name="ui_labels">
+    <item>Home</item>
+    <item>Shop</item>
+    <item>Live Rates</item>
+    <item>Cart</item>
+    <item>Account</item>
+    <item>Appearance</item>
+    <item>Light</item>
+    <item>Dark</item>
+    <item>Language</item>
+    <item>English</item>
+    <item>Hindi</item>
+    <item>Welcome</item>
+    <item>Shree Rudra</item>
+    <item>BULLION &amp; JEWELS</item>
+    <item>Bullion &amp; Jewels · Jhabua</item>
+    <item>Search bullion &amp; jewellery</item>
+    <item>Search rings, chains, coins...</item>
+    <item>BULLION &amp; FINE JEWELLERY</item>
+    <item>Discover our collection. Book bullion at live rates.</item>
+    <item>Explore Collection</item>
+    <item>Today\'s rates</item>
+    <item>Live Market</item>
+    <item>Book At Live Rate</item>
+    <item>Live rates</item>
+    <item>Rate lock</item>
+    <item>Desk support</item>
+    <item>Quick shop</item>
+    <item>Shop By Metal</item>
+    <item>Gold</item>
+    <item>Silver</item>
+    <item>Coins</item>
+    <item>Collections</item>
+    <item>Bullion &amp; Jewellery</item>
+    <item>View all</item>
+    <item>New arrivals</item>
+    <item>Signature Pieces</item>
+    <item>Shop all</item>
+    <item>Bullion booking</item>
+    <item>Lock Today\'s Rate In One Tap</item>
+    <item>Choose Buy or Sell, enter grams, and our desk confirms it.</item>
+    <item>Book Now</item>
+    <item>Simple &amp; personal</item>
+    <item>Your Booking Journey</item>
+    <item>Choose your metal</item>
+    <item>Compare the live Buy and Sell rates.</item>
+    <item>Lock your rate</item>
+    <item>Enter the quantity and review your quote.</item>
+    <item>Desk confirmation</item>
+    <item>Track the request in Account → Rate Bookings.</item>
+    <item>From our customers</item>
+    <item>Words Of Trust</item>
+    <item>Why choose us</item>
+    <item>The Promise Of Purity</item>
+    <item>Transparent rate display</item>
+    <item>Compare current Buy and Sell prices before booking.</item>
+    <item>Product details</item>
+    <item>Review weight, purity and availability before ordering.</item>
+    <item>Personal, safe dealing</item>
+    <item>Every booking and order is confirmed by our desk.</item>
+    <item>Need help?</item>
+    <item>Talk to our bullion desk</item>
+    <item>Call</item>
+    <item>Chat</item>
+    <item>About us</item>
+    <item>My Orders</item>
+    <item>Rate Bookings</item>
+    <item>Saved Addresses</item>
+    <item>Chat With Us</item>
+    <item>Contact &amp; Support</item>
+    <item>About Us</item>
+    <item>Privacy Policy</item>
+    <item>Logout</item>
+    <item>Logout?</item>
+    <item>Delete Account</item>
+    <item>Login / Create Account</item>
+    <item>Login to book, order and track.</item>
+    <item>You can keep browsing rates and products as a guest.</item>
+    <item>PRODUCT / UNIT</item>
+    <item>BUY</item>
+    <item>SELL</item>
+    <item>Buy</item>
+    <item>Sell</item>
+    <item>LIVE</item>
+    <item>CLOSED</item>
+    <item>▲ UP</item>
+    <item>▼ DOWN</item>
+    <item>GOLD FUTURE · 10 GM</item>
+    <item>SILVER FUTURE · 1 KG</item>
+    <item>GOLD RTGS</item>
+    <item>SILVER RTGS</item>
+    <item>SILVER PETI RTGS</item>
+    <item>GOLD 999</item>
+    <item>GOLD 99.50</item>
+    <item>SILVER PETI TUKDA</item>
+    <item>SILVER CHORSA 99</item>
+    <item>SILVER KACCHI (50–90T)</item>
+    <item>10 GM</item>
+    <item>1 KG</item>
+    <item>No rates available right now</item>
+    <item>Tap a Buy / Sell rate to book. Desk confirmation required.</item>
+    <item>Estimated amount</item>
+    <item>Lock Rate</item>
+    <item>Confirm Booking</item>
+    <item>Booking received</item>
+    <item>Your booking is a request. The desk confirms it and you will be notified.</item>
+    <item>Done</item>
+    <item>Quantity (grams)</item>
+    <item>Note (optional)</item>
+    <item>Add to cart</item>
+    <item>Buy now</item>
+    <item>Quantity</item>
+    <item>Description</item>
+    <item>Delivery &amp; collection</item>
+    <item>GST and delivery charges are calculated at checkout.</item>
+    <item>Contact our desk for availability and alternatives.</item>
+    <item>Out of stock</item>
+    <item>In stock</item>
+    <item>Checkout</item>
+    <item>Your items</item>
+    <item>Items</item>
+    <item>Order Summary</item>
+    <item>Total</item>
+    <item>Subtotal</item>
+    <item>Delivery</item>
+    <item>Pickup</item>
+    <item>Coupon</item>
+    <item>Apply</item>
+    <item>Place Order</item>
+    <item>Pay securely</item>
+    <item>No payment method is available. Please contact the desk.</item>
+    <item>Cancel Order</item>
+    <item>Refresh status</item>
+    <item>Thank you! Order placed.</item>
+    <item>We will confirm it shortly.</item>
+    <item>This order was cancelled.</item>
+    <item>Try again</item>
+    <item>Cancel</item>
+    <item>Send</item>
+    <item>Send us a message</item>
+    <item>Type your question...</item>
+    <item>Typing...</item>
+    <item>Chat on WhatsApp</item>
+    <item>Call the desk</item>
+    <item>Delete My Account</item>
+    <item>This permanently deletes your account.</item>
+    <item>Your login and saved details are removed. Enter your password to confirm.</item>
+    <item>Login</item>
+    <item>Create Account</item>
+    <item>Password</item>
+    <item>Mobile number</item>
+    <item>Name</item>
+    <item>Full name</item>
+    <item>City</item>
+    <item>Address</item>
+    <item>Save</item>
+    <item>Save Address</item>
+    <item>Add Address</item>
+    <item>Continue</item>
+    <item>Confirm</item>
+    <item>Remove</item>
+    <item>Close</item>
+    <item>Back</item>
+    <item>Loading...</item>
+    <item>Loading rates...</item>
+    <item>Rates are currently unavailable</item>
+    <item>Something went wrong. Please try again.</item>
+    <item>Could not reach the server. Check your internet connection.</item>
+    <item>System</item>
+    <item>Product</item>
+    <item>Rate</item>
+    <item>Type</item>
+    <item>Change quantity</item>
+    <item>Note for the desk (optional)</item>
+    <item>Enter the quantity in grams.</item>
+    <item>Could not lock the rate.</item>
+    <item>Could not place the booking.</item>
+    <item>Please login again to book.</item>
+    <item>Live rates are unavailable right now.</item>
+    <item>The locked rate expired. Please lock the latest rate again.</item>
+    <item>Gold Bullion</item>
+    <item>Silver Bullion</item>
+    <item>Peti, chorsa &amp; kacchi</item>
+    <item>Shop now</item>
+    <item>GOLD · USD</item>
+    <item>SILVER · USD</item>
+    <item>All</item>
+    <item>Metal</item>
+    <item>Purity</item>
+    <item>Weight</item>
+    <item>Certification</item>
+    <item>Making</item>
+    <item>Discount</item>
+    <item>Shipping</item>
+    <item>Free</item>
+    <item>Newest</item>
+    <item>Price ↑</item>
+    <item>Price ↓</item>
+    <item>Clear filters</item>
+    <item>Diamond</item>
+    <item>Available to order</item>
+    <item>Explore hallmark jewellery and bullion.</item>
+    <item>No products found</item>
+    <item>Try another search or remove a filter.</item>
+    <item>Products are unavailable right now.</item>
+    <item>This product is not available.</item>
+    <item>Review product specifications before ordering</item>
+    <item>Secure delivery or pickup from our store</item>
+    <item>Questions? Ask on WhatsApp</item>
+    <item>My Cart</item>
+    <item>Your cart is empty</item>
+    <item>Start Shopping</item>
+    <item>Could not load your cart.</item>
+    <item>Could not load checkout.</item>
+    <item>Could not load the order.</item>
+    <item>Could not place the order.</item>
+    <item>Could not cancel the order.</item>
+    <item>Order</item>
+    <item>Order Details</item>
+    <item>Delivery address</item>
+    <item>Delivery method</item>
+    <item>Payment</item>
+    <item>Coupon code</item>
+    <item>Anything we should know?</item>
+    <item>+ Add a new address</item>
+    <item>PIN code</item>
+    <item>State</item>
+    <item>Pickup contact</item>
+    <item>Collect from our Jhabua store</item>
+    <item>Delivered to your address</item>
+    <item>UPI, cards, netbanking</item>
+    <item>Payment screen is unavailable.</item>
+    <item>Open this order to retry payment.</item>
+    <item>Placed</item>
+    <item>Confirmed</item>
+    <item>Packed</item>
+    <item>Shipped</item>
+    <item>Delivered</item>
+    <item>Ready</item>
+    <item>Collected</item>
+    <item>Cancelled</item>
+    <item>Pending</item>
+    <item>Paid</item>
+    <item>Failed</item>
+    <item>Amount</item>
+    <item>Current password</item>
+    <item>Confirm password</item>
+    <item>Email (optional)</item>
+    <item>Delete</item>
+    <item>Cancel booking</item>
+    <item>No bookings yet</item>
+    <item>No orders yet</item>
+    <item>No saved addresses</item>
+    <item>Go To Live Rates</item>
+    <item>Book gold or silver at the live rate.</item>
+    <item>Your jewellery and bullion orders will show here.</item>
+    <item>Addresses you use at checkout are saved here.</item>
+    <item>Login or create a free account.</item>
+    <item>Login to see your orders.</item>
+    <item>Login to see your bookings.</item>
+    <item>Login to see your order.</item>
+    <item>Login to manage addresses.</item>
+    <item>Login to send a message to the desk.</item>
+    <item>Login to checkout securely.</item>
+    <item>Login or create a free account to place your order.</item>
+    <item>Enter your password.</item>
+    <item>Enter your full name.</item>
+    <item>Enter a valid 10 digit mobile number.</item>
+    <item>Passwords do not match.</item>
+    <item>Invalid mobile number or password.</item>
+    <item>Could not create the account.</item>
+    <item>Could not delete the account.</item>
+    <item>Could not send the message.</item>
+    <item>Write your message.</item>
+    <item>Welcome Back</item>
+    <item>Create Your Account</item>
+    <item>Your account is ready instantly. No approval needed.</item>
+    <item>Forgot password? Contact the desk on WhatsApp.</item>
+    <item>How can we help?</item>
+    <item>Gold rate today</item>
+    <item>How to book?</item>
+    <item>My order status</item>
+    <item>Store timings</item>
+    <item>Message sent. We will get back to you soon.</item>
+    <item>Who we are</item>
+    <item>Our Mission</item>
+    <item>Our Vision</item>
+    <item>Pure gold &amp; silver</item>
+    <item>Rates every 3s</item>
+    <item>Transparent</item>
+    <item>Review your selection</item>
+    <item>Find something special in our collection.</item>
+    <item>View Live Rates</item>
+    <item>Have a coupon?</item>
+    <item>Final prices verified at checkout</item>
+    <item>Updating total...</item>
+    <item>OFFLINE</item>
+    <item>New Arrivals</item>
+    <item>Fresh from our collection</item>
+    <item>Gold Collection</item>
+    <item>Silver Collection</item>
+    <item>Explore by metal</item>
+    <item>Shop the collection</item>
+    <item>Booking</item>
+    <item>Help</item>
+    <item>Booking &amp; Help</item>
+    <item>FUTURES</item>
+    <item>Gold Future</item>
+    <item>Silver Future</item>
+</string-array>
+</resources>

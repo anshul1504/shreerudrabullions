@@ -111,8 +111,8 @@ class WebsiteSmokeTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertNotContains(response, "SILVER RTGS</div>")
-        self.assertContains(response, "1,55,932")
-        self.assertContains(response, "2,67,064")
+        self.assertContains(response, "155932")
+        self.assertContains(response, "267064")
 
     def test_live_rates_market_closed_shows_dash_for_buy_sell(self):
         market = {
@@ -160,7 +160,7 @@ class WebsiteSmokeTests(TestCase):
 
         row = next(row for row in payload["rate_rows"] if row["key"] == "gold_rtgs")
         self.assertEqual(row["buy"], "")
-        self.assertEqual(row["sell"], "1,010")
+        self.assertEqual(row["sell"], "1010")
 
     def test_silver_kacchi_sell_is_regular_visible_rate(self):
         market = {
@@ -176,7 +176,7 @@ class WebsiteSmokeTests(TestCase):
             payload = self.client.get(reverse("website:bullion_rates_data")).json()
 
         row = next(row for row in payload["rate_rows"] if row["key"] == "silver_kacchi_50_90")
-        self.assertEqual(row["sell"], "2,010")
+        self.assertEqual(row["sell"], "2010")
 
     def test_all_rate_visibility_modes_on_website_and_mobile_api(self):
         from website.admin import LiveRateSettingsAdmin
@@ -204,7 +204,7 @@ class WebsiteSmokeTests(TestCase):
                     mobile = LiveRatesAPIView.as_view()(request)
                 self.assertEqual(mobile.status_code, 200)
                 for rows in (payload["rate_rows"], payload["our_rate_rows"], mobile.data["rows"]):
-                    self.assertEqual({row["key"] for row in rows}, set(keys))
+                    self.assertEqual({row["key"] for row in rows}, set(keys) if buy_visible or sell_visible else set())
                     for row in rows:
                         self.assertEqual(bool(row["buy"]), buy_visible)
                         self.assertEqual(bool(row["sell"]), sell_visible)
@@ -424,7 +424,7 @@ class WebsiteSmokeTests(TestCase):
         self.assertEqual(profile_response.status_code, 200)
         self.assertEqual(profile_response.json()["mobile"], "9876543212")
 
-    def test_forgot_password_resets_approved_user_password(self):
+    def test_forgot_password_cannot_reset_without_identity_verification(self):
         user = User.objects.create_user(
             username="9876543213",
             password="OldPass123!",
@@ -450,13 +450,20 @@ class WebsiteSmokeTests(TestCase):
             content_type="application/json",
         )
 
-        self.assertEqual(response.status_code, 200)
-        login_response = self.client.post(
-            "/api/v1/auth/login/",
-            data={"mobile": "9876543213", "password": "NewStrongPass123!"},
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("verify your identity", response.json()["detail"])
+        user.refresh_from_db()
+        self.assertTrue(user.check_password("OldPass123!"))
+        self.assertFalse(user.check_password("NewStrongPass123!"))
+        signup = AppSignupRequest.objects.get(mobile="9876543213")
+        self.assertEqual(signup.password_hash, user.password)
+        unknown = self.client.post(
+            "/api/v1/auth/forgot-password/",
+            data={"mobile": "0000000000", "password": "OtherPass123!"},
             content_type="application/json",
         )
-        self.assertEqual(login_response.status_code, 200)
+        self.assertEqual(unknown.status_code, response.status_code)
+        self.assertEqual(unknown.json(), response.json())
 
     def test_authenticated_app_user_can_delete_account(self):
         user = User.objects.create_user(

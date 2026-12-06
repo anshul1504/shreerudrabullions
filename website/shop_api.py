@@ -6,6 +6,7 @@ Prices always come from the database. The client only sends product ids/slugs an
 import hashlib
 import hmac
 import logging
+import json
 import re
 from decimal import ROUND_HALF_UP, Decimal
 
@@ -481,12 +482,38 @@ class OrderCancelAPIView(APIView):
             order.status = Order.STATUS_CANCELLED
             order.save(update_fields=["status", "updated_at"])
             restore_stock(order)
+            from .admin import notify_order_status
+            transaction.on_commit(lambda: notify_order_status(order))
         return Response({"message": "Your order has been cancelled.", "order": serialize_order(order)})
 
 
-class OrderVerifyPaymentAPIView(APIView):
-    """Confirm a Razorpay payment using the signature from Checkout."""
+def fetch_razorpay_payment(payment_id):
+    response = requests.get(
+        f"https://api.razorpay.com/v1/payments/{payment_id}", auth=razorpay_keys(), timeout=15,
+    )
+    response.raise_for_status()
+    return response.json()
 
+
+def _record_captured_payment(order, payment):
+    if (payment.get("order_id") != order.razorpay_order_id
+            or payment.get("currency") != "INR"
+            or payment.get("amount") != int(order.total * 100)
+            or payment.get("status") != "captured"
+            or not payment.get("id")):
+        return False
+    if order.payment_status == Order.PAYMENT_REFUNDED:
+        return False
+    if order.payment_status == Order.PAYMENT_PAID:
+        return order.razorpay_payment_id == payment["id"]
+    order.payment_status = Order.PAYMENT_PAID
+    order.razorpay_payment_id = payment["id"]
+    order.save(update_fields=["payment_status", "razorpay_payment_id", "updated_at"])
+    return True
+
+
+class OrderVerifyPaymentAPIView(APIView):
+    """Validate the callback, then confirm the captured payment with Razorpay."""
     permission_classes = [IsAuthenticated]
 
     def post(self, request, pk):
@@ -496,17 +523,63 @@ class OrderVerifyPaymentAPIView(APIView):
         _, secret = razorpay_keys()
         payment_id = str(request.data.get("razorpay_payment_id", ""))
         signature = str(request.data.get("razorpay_signature", ""))
-        if not secret or not order.razorpay_order_id or not payment_id or not signature:
+        if not secret or not order.razorpay_order_id or not re.fullmatch(r"pay_[A-Za-z0-9]+", payment_id) or not signature:
             return _error("Payment could not be verified.")
         expected = hmac.new(secret.encode(), f"{order.razorpay_order_id}|{payment_id}".encode(), hashlib.sha256).hexdigest()
         if not hmac.compare_digest(expected, signature):
-            order.payment_status = Order.PAYMENT_FAILED
-            order.save(update_fields=["payment_status", "updated_at"])
+            # An invalid request is not evidence of a failed payment.
             return _error("Payment could not be verified.")
-        order.payment_status = Order.PAYMENT_PAID
-        order.razorpay_payment_id = payment_id
-        order.save(update_fields=["payment_status", "razorpay_payment_id", "updated_at"])
+        try:
+            payment = fetch_razorpay_payment(payment_id)
+        except (requests.RequestException, ValueError):
+            return _error("Payment confirmation is pending. Please check your order again shortly.", status.HTTP_503_SERVICE_UNAVAILABLE)
+        with transaction.atomic():
+            order = Order.objects.select_for_update().get(pk=order.pk)
+            if not isinstance(payment, dict) or payment.get("id") != payment_id or not _record_captured_payment(order, payment):
+                return _error("The payment is not captured for this order yet. Please check again shortly.", status.HTTP_409_CONFLICT)
         return Response({"message": "Payment received. Thank you!", "order": serialize_order(order)})
+
+
+class RazorpayWebhookAPIView(APIView):
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        secret = getattr(django_settings, "RAZORPAY_WEBHOOK_SECRET", "")
+        signature = request.headers.get("X-Razorpay-Signature", "")
+        if not secret:
+            return _error("Payment notifications are not configured.", status.HTTP_503_SERVICE_UNAVAILABLE)
+        expected = hmac.new(secret.encode(), request.body, hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(expected, signature):
+            return _error("Invalid payment notification.", status.HTTP_400_BAD_REQUEST)
+        try:
+            payload = json.loads(request.body)
+        except (ValueError, UnicodeDecodeError):
+            return _error("Invalid payment notification.")
+        if not isinstance(payload, dict):
+            return _error("Invalid payment notification.")
+        event = payload.get("event")
+        if event not in ("payment.captured", "payment.failed"):
+            return Response({"received": True})
+        try:
+            payment = payload["payload"]["payment"]["entity"]
+            provider_order_id = payment["order_id"]
+        except (KeyError, TypeError):
+            return _error("Invalid payment notification.")
+        if not isinstance(payment, dict) or not isinstance(provider_order_id, str) or not provider_order_id:
+            return _error("Invalid payment notification.")
+        with transaction.atomic():
+            order = Order.objects.select_for_update().filter(razorpay_order_id=provider_order_id, payment_method=Order.PAY_ONLINE).first()
+            if order is None:
+                return Response({"received": True, "matched": False})
+            if event == "payment.captured":
+                if not _record_captured_payment(order, payment):
+                    return _error("Payment does not match the order.")
+            elif order.payment_status not in (Order.PAYMENT_PAID, Order.PAYMENT_REFUNDED):
+                if payment.get("status") == "failed":
+                    order.payment_status = Order.PAYMENT_FAILED
+                    order.save(update_fields=["payment_status", "updated_at"])
+        return Response({"received": True})
 
 
 class AddressListCreateAPIView(APIView):

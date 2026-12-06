@@ -1,0 +1,48 @@
+"""Permission-aware, read-only summary for the admin landing page."""
+from django import template
+from django.apps import apps
+from django.contrib import admin
+from django.urls import reverse
+
+register = template.Library()
+
+
+@register.simple_tag(takes_context=True)
+def business_overview(context):
+    request = context["request"]
+    cards = []
+    definitions = [
+        ("Order", "Orders", "fas fa-shopping-bag", {"status": "placed"}, "awaiting confirmation"),
+        ("RateBooking", "Rate bookings", "fas fa-chart-line", {"status": "pending"}, "awaiting confirmation"),
+        ("Product", "Products", "fas fa-gem", {"is_active": True, "is_in_stock": True}, "active and in stock"),
+        ("ContactEnquiry", "Enquiries", "fas fa-inbox", None, "customer messages"),
+    ]
+    for name, label, icon, attention, caption in definitions:
+        model = apps.get_model("website", name)
+        model_admin = admin.site._registry.get(model)
+        if model_admin is None or not model_admin.has_view_permission(request):
+            continue
+        queryset = model_admin.get_queryset(request)
+        if attention:
+            matching = queryset.filter(**attention)
+            if name == "Product":
+                matching = matching.exclude(stock_quantity=0)
+            detail = f"{matching.count()} {caption}"
+        else:
+            detail = caption
+        cards.append({
+            "label": label, "icon": icon, "count": queryset.count(),
+            "detail": detail,
+            "url": reverse(f"admin:website_{model._meta.model_name}_changelist"),
+        })
+    order_model = apps.get_model("website", "Order")
+    order_admin = admin.site._registry.get(order_model)
+    orders = []
+    if order_admin and order_admin.has_view_permission(request):
+        for order in order_admin.get_queryset(request).order_by("-created_at")[:5]:
+            orders.append({
+                "number": order.number, "customer": order.name,
+                "total": order.total, "status": order.get_status_display(),
+                "url": reverse("admin:website_order_change", args=[order.pk]),
+            })
+    return {"cards": cards, "orders": orders}

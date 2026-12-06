@@ -9,10 +9,15 @@ pays (used when the customer sells) and the "sell" column is what the dealer
 charges (used when the customer buys).
 """
 
+import hashlib
+import uuid
+
 from datetime import timedelta
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 from django.core import signing
+from django.contrib.auth import get_user_model
+from django.db import transaction
 from django.db.models import Sum
 from django.utils import timezone
 from rest_framework import status
@@ -160,6 +165,7 @@ class BookingQuoteAPIView(APIView):
         token = signing.dumps(
             {
                 "user": request.user.id,
+                "quote_id": uuid.uuid4().hex,
                 "side": side,
                 "rate_key": row["key"],
                 "rate_label": row["label"],
@@ -214,25 +220,34 @@ class BookingListCreateAPIView(APIView):
         if quote.get("user") != request.user.id:
             return _error("Invalid booking quote. Please refresh the rate and try again.")
 
-        amount = Decimal(quote["amount"])
-        limit_error = _daily_limit_error(settings, request.user, amount)
-        if limit_error:
-            return _error(limit_error)
-
-        booking = RateBooking.objects.create(
-            user=request.user,
-            side=quote["side"],
-            rate_key=quote["rate_key"],
-            rate_label=quote["rate_label"],
-            metal=quote["metal"],
-            unit=quote["unit"],
-            unit_grams=Decimal(quote["unit_grams"]),
-            quantity_grams=Decimal(quote["quantity_grams"]),
-            rate=Decimal(quote["rate"]),
-            amount=amount,
-            customer_note=str(request.data.get("note", "")).strip()[:500],
-            rate_quoted_at=quote["quoted_at"],
-        )
+        fingerprint = hashlib.sha256(str(request.data.get("quote_token", "")).encode()).hexdigest()
+        with transaction.atomic():
+            get_user_model().objects.select_for_update().get(pk=request.user.pk)
+            existing = RateBooking.objects.filter(quote_fingerprint=fingerprint, user=request.user).first()
+            if existing:
+                return Response({"message": "This booking has already been received.", "booking": serialize_booking(existing)})
+            settings = BookingSettings.load()
+            if not settings.is_enabled:
+                return _error(settings.closed_message)
+            if quote["side"] == RateBooking.SIDE_BUY and not settings.allow_buy:
+                return _error("Buy bookings are not available right now.")
+            if quote["side"] == RateBooking.SIDE_SELL and not settings.allow_sell:
+                return _error("Sell bookings are not available right now.")
+            amount = Decimal(quote["amount"])
+            minimum, maximum = _limits(settings, quote["metal"])
+            if not minimum <= Decimal(quote["quantity_grams"]) <= maximum:
+                return _error("Booking limits have changed. Please request a new quote.")
+            limit_error = _daily_limit_error(settings, request.user, amount)
+            if limit_error:
+                return _error(limit_error)
+            booking = RateBooking.objects.create(
+                quote_fingerprint=fingerprint,
+                user=request.user,
+                side=quote["side"], rate_key=quote["rate_key"], rate_label=quote["rate_label"],
+                metal=quote["metal"], unit=quote["unit"], unit_grams=Decimal(quote["unit_grams"]),
+                quantity_grams=Decimal(quote["quantity_grams"]), rate=Decimal(quote["rate"]), amount=amount,
+                customer_note=str(request.data.get("note", "")).strip()[:500], rate_quoted_at=quote["quoted_at"],
+            )
         return Response(
             {
                 "message": "Your booking has been received. Our team will confirm it shortly.",

@@ -1,134 +1,62 @@
 {% extends 'website/base.html' %}
 {% load static sr_tags %}
-
-{% block title %}{{ product.title }} | {% if site %}{{ site.site_name }}{% else %}Shree Rudra Bullion{% endif %}{% endblock %}
-
-{% block page_header %}
-{% url 'website:category' product.category.slug as cat_url %}
-{% include 'website/partials/page_header.html' with title=product.title parent_title=product.category.title parent_url=cat_url crumb="Product" %}
-{% endblock %}
-
+{% block title %}{{ product.title }} | {{ site.site_name|default:"Shree Rudra Bullion" }}{% endblock %}
+{% block page_header %}{% endblock %}
 {% block content %}
-<div class="page-product-single">
+<main class="sr-detail">
     <div class="container">
-        <div class="row">
-            <div class="col-lg-12">
-                <div class="product-single-info-box">
-                    <div class="product-single-image-box wow fadeInUp">
-                        <div class="swiper product-single-image-slider{% if product.images.count < 2 %} sr-no-thumbs{% endif %}">
-                            <div class="swiper-wrapper">
-                                {% for img in product.images.all %}
-                                <div class="swiper-slide"><figure><img src="{{ img.image.url }}" alt=""></figure></div>
-                                {% empty %}
-                                <div class="swiper-slide"><figure><img src="{% static 'website/cignet/images/product-image-1.png' %}" alt=""></figure></div>
-                                {% endfor %}
-                            </div>
-                        </div>
-                        <div class="swiper product-single-image-item">
-                            <div class="swiper-wrapper">
-                                {% for img in product.images.all %}
-                                <div class="swiper-slide"><figure><img src="{{ img.image.url }}" alt="{{ product.title }}"></figure></div>
-                                {% empty %}
-                                <div class="swiper-slide"><figure><img src="{% static 'website/cignet/images/product-image-1.png' %}" alt="{{ product.title }}"></figure></div>
-                                {% endfor %}
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="product-single-info-content">
-                        <div class="product-single-title wow fadeInUp">
-                            <h1>{{ product.title }}</h1>
-                            <span>{{ product.category.title }}{% if product.subcategory %} &middot; {{ product.subcategory.title }}{% endif %}</span>
-                        </div>
-                        {% if product.description %}
-                        <div class="product-single-description wow fadeInUp" data-wow-delay="0.2s">
-                            <p>{{ product.description|striptags|truncatewords:40 }}</p>
-                        </div>
-                        {% endif %}
-                        <div class="product-single-price wow fadeInUp" data-wow-delay="0.3s">
-                            <h2>&#8377; {{ product.price|inr }}{% if product.old_price %} <sub>&#8377; {{ product.old_price|inr }}</sub>{% endif %}</h2>
-                            <span class="sr-stock{% if not product.is_in_stock %} out{% endif %}">
-                                <i class="fa-solid {% if product.is_in_stock %}fa-circle-check{% else %}fa-circle-xmark{% endif %}"></i>
-                                {% if product.is_in_stock %}In stock{% else %}Out of stock{% endif %}
-                            </span>
-                        </div>
-
-                        <div class="sr-spec-grid wow fadeInUp" data-wow-delay="0.4s">
-                            <div><span>Metal</span><strong>{{ product.get_metal_type_display }}</strong></div>
-                            {% if product.purity %}<div><span>Purity</span><strong>{{ product.purity }}</strong></div>{% endif %}
-                            {% if product.weight %}<div><span>Weight</span><strong>{{ product.weight|floatformat:"-3" }} g</strong></div>{% endif %}
-                            {% if product.making_charges %}<div><span>Making charges</span><strong>&#8377; {{ product.making_charges|inr }}</strong></div>{% endif %}
-                            {% if product.hallmark %}<div><span>Certification</span><strong>{{ product.hallmark }}</strong></div>{% endif %}
-                        </div>
-
-                        {% if product.is_in_stock %}
-                        <div class="product-single-content-body sr-buy-row">
-                            <div class="qty-box" data-qty>
-                                <button type="button" class="qty-btn minus" data-step="-1" aria-label="Less">-</button>
-                                <input type="number" class="qty-input" id="srProductQty" value="1" min="1" max="10" aria-label="Quantity">
-                                <button type="button" class="qty-btn plus" data-step="1" aria-label="More">+</button>
-                            </div>
-                            <button type="button" class="btn-default btn-gold" data-add-to-cart="{{ product.slug }}" data-title="{{ product.title }}" data-qty-from="#srProductQty"><i class="fa-solid fa-bag-shopping"></i> Add To Cart</button>
-                            <button type="button" class="btn-default" data-buy-now="{{ product.slug }}" data-qty-from="#srProductQty">Buy Now</button>
-                        </div>
-                        {% endif %}
-                        <div class="sr-product-actions">
-                            {% if whatsapp_phone %}
-                            <a href="https://wa.me/{{ whatsapp_phone }}?text={{ 'Hello, I am interested in '|urlencode }}{{ product.title|urlencode }}" target="_blank" rel="noopener" class="sr-text-link"><i class="fa-brands fa-whatsapp"></i> Ask on WhatsApp</a>
-                            {% endif %}
-                            {% if site and site.phone %}
-                            <a href="tel:{{ site.phone }}" class="sr-text-link"><i class="fa-solid fa-phone"></i> Call the desk</a>
-                            {% endif %}
-                        </div>
-
-                        <div class="product-single-content-footer wow fadeInUp" data-wow-delay="0.6s">
-                            <div class="product-shipping-box">
-                                <ul>
-                                    <li><img src="{% static 'website/cignet/images/icon-product-shipping-1.svg' %}" alt="">{% if product.shipping_details %}{{ product.shipping_details|striptags|truncatewords:20 }}{% else %}Pickup from store or secure delivery{% endif %}</li>
-                                    <li><img src="{% static 'website/cignet/images/icon-product-shipping-2.svg' %}" alt="">Price confirmed at the current live rate</li>
-                                    <li><img src="{% static 'website/cignet/images/icon-product-shipping-3.svg' %}" alt="">Trusted by customers across Jhabua</li>
-                                </ul>
-                            </div>
-                        </div>
-                    </div>
+        <nav class="sr-detail-crumb" aria-label="Breadcrumb"><a href="{% url 'website:home' %}">Home</a><span>/</span><a href="{% url 'website:shop' %}">Shop</a><span>/</span><span>{{ product.title }}</span></nav>
+        <div class="sr-detail-grid">
+            <section class="sr-detail-gallery" aria-label="Product images">
+                {% with product.images.all as images %}
+                {% if images %}
+                <button class="sr-detail-main" type="button" data-image-zoom aria-label="Enlarge {{ product.title }} image"><img id="srDetailImage" src="{{ images.0.image.url }}" alt="{{ product.title }}" fetchpriority="high"><span><i class="fa-solid fa-expand" aria-hidden="true"></i> View image</span></button>
+                {% if images|length > 1 %}<div class="sr-detail-thumbs" aria-label="Choose a product image">{% for image in images %}<button type="button" data-detail-image="{{ image.image.url }}" aria-label="View image {{ forloop.counter }}" aria-pressed="{% if forloop.first %}true{% else %}false{% endif %}"><img src="{{ image.image.url }}" alt="" loading="lazy"></button>{% endfor %}</div>{% endif %}
+                {% else %}<div class="sr-detail-no-image"><i class="fa-regular fa-image" aria-hidden="true"></i><p>Product photo coming soon</p></div>{% endif %}
+                {% endwith %}
+            </section>
+            <section class="sr-detail-info" aria-labelledby="srProductTitle">
+                <p class="sr-detail-category">{{ product.category.title }}{% if product.subcategory %} · {{ product.subcategory.title }}{% endif %}</p>
+                <h1 id="srProductTitle">{{ product.title }}</h1>
+                <span class="sr-detail-sku">Product code · SRB-{{ product.pk|stringformat:"04d" }}</span>
+                <div class="sr-detail-price"><strong>₹ {{ product.price|inr }}</strong>{% if product.old_price and product.old_price > product.price %}<del>₹ {{ product.old_price|inr }}</del>{% endif %}</div>
+                <p class="sr-detail-tax">{% if shop.gst_percent %}{{ shop.gst_percent|floatformat:"-2" }}% GST{% else %}Applicable taxes{% endif %} and delivery charges are calculated at checkout.</p>
+                <p class="sr-stock{% if not product.is_orderable %} out{% endif %}"><i class="fa-solid {% if product.is_orderable %}fa-circle-check{% else %}fa-circle-xmark{% endif %}" aria-hidden="true"></i> {% if product.is_orderable %}Available to order{% else %}Currently out of stock{% endif %}</p>
+                {% if product.description %}<p class="sr-detail-intro">{{ product.description|striptags|truncatewords:45 }}</p>{% endif %}
+                <dl class="sr-detail-specs"><div><dt>Metal</dt><dd>{{ product.get_metal_type_display }}</dd></div>{% if product.purity %}<div><dt>Purity</dt><dd>{{ product.purity }}</dd></div>{% endif %}{% if product.weight_grams %}<div><dt>Weight</dt><dd>{{ product.weight_grams|decimal_text }} g</dd></div>{% endif %}{% if product.hallmark %}<div><dt>Certification</dt><dd>{{ product.hallmark }}</dd></div>{% endif %}{% if product.making_charges %}<div><dt>Making charges</dt><dd>₹ {{ product.making_charges|inr }}</dd></div>{% endif %}</dl>
+                {% if product.is_orderable and shop.is_enabled %}
+                <div class="sr-detail-purchase">
+                    <label for="srProductQty">Quantity</label>
+                    <div class="sr-detail-buyline"><div class="qty-box" data-qty><button type="button" data-step="-1" aria-label="Decrease quantity">−</button><input type="number" class="qty-input" id="srProductQty" value="1" min="1" max="{{ product.max_order_quantity }}" aria-label="Quantity"><button type="button" data-step="1" aria-label="Increase quantity">+</button></div><button type="button" class="sr-detail-add" data-add-to-cart="{{ product.slug }}" data-title="{{ product.title }}" data-qty-from="#srProductQty"><i class="fa-solid fa-bag-shopping" aria-hidden="true"></i> Add to cart</button></div>
+                    <button type="button" class="sr-detail-buy" data-buy-now="{{ product.slug }}" data-qty-from="#srProductQty">Buy now <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button>
                 </div>
-
-                {% if product.description or product.shipping_details %}
-                <div class="product-single-review-box wow fadeInUp">
-                    <div class="product-single-review-tab tab-content">
-                        <div class="product-step-nav">
-                            <ul class="nav nav-tabs" role="tablist">
-                                <li class="nav-item" role="presentation"><button class="nav-link active" id="desc-tab" data-bs-toggle="tab" data-bs-target="#desc" type="button" role="tab" aria-controls="desc" aria-selected="true">Product Description</button></li>
-                                <li class="nav-item" role="presentation"><button class="nav-link" id="info-tab" data-bs-toggle="tab" data-bs-target="#info" type="button" role="tab" aria-controls="info" aria-selected="false">Additional Information</button></li>
-                                {% if product.shipping_details %}<li class="nav-item" role="presentation"><button class="nav-link" id="ship-tab" data-bs-toggle="tab" data-bs-target="#ship" type="button" role="tab" aria-controls="ship" aria-selected="false">Shipping</button></li>{% endif %}
-                            </ul>
-                        </div>
-                        <div class="product-tab-item-box tab-pane fade show active" id="desc" role="tabpanel">
-                            <div class="product-tab-item-content">{{ product.description|safe }}</div>
-                        </div>
-                        <div class="product-tab-item-box tab-pane fade" id="info" role="tabpanel">
-                            <div class="product-additional-content">
-                                <div class="product-additional-info-table">
-                                    <table>
-                                        <tr><td><b>Category</b></td><td>{{ product.category.title }}</td></tr>
-                                        <tr><td><b>Metal</b></td><td>{{ product.get_metal_type_display }}</td></tr>
-                                        {% if product.purity %}<tr><td><b>Purity</b></td><td>{{ product.purity }}</td></tr>{% endif %}
-                                        {% if product.weight %}<tr><td><b>Weight</b></td><td>{{ product.weight|floatformat:"-3" }} g</td></tr>{% endif %}
-                                        {% if product.hallmark %}<tr><td><b>Hallmark</b></td><td>{{ product.hallmark }}</td></tr>{% endif %}
-                                    </table>
-                                </div>
-                            </div>
-                        </div>
-                        {% if product.shipping_details %}
-                        <div class="product-tab-item-box tab-pane fade" id="ship" role="tabpanel">
-                            <div class="product-tab-item-content">{{ product.shipping_details|safe }}</div>
-                        </div>
-                        {% endif %}
-                    </div>
-                </div>
-                {% endif %}
-            </div>
+                {% elif not shop.is_enabled %}<p class="sr-detail-notice">{{ shop.closed_message }}</p>{% else %}<p class="sr-detail-notice">Contact our desk for availability and alternatives.</p>{% endif %}
+                <div class="sr-detail-support">{% if whatsapp_phone %}<a href="https://wa.me/{{ whatsapp_phone }}?text={{ 'Hello, I am interested in '|urlencode }}{{ product.title|urlencode }}" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Ask about this product</a>{% endif %}{% if site.phone %}<a href="tel:{{ site.phone }}"><i class="fa-solid fa-phone" aria-hidden="true"></i> Call our desk</a>{% endif %}</div>
+                <div class="sr-detail-assurance"><span><i class="fa-solid fa-lock" aria-hidden="true"></i> Account-protected checkout</span><span><i class="fa-solid fa-headset" aria-hidden="true"></i> Personal assistance</span></div>
+            </section>
         </div>
+        <section class="sr-detail-description"><div><h2>About this piece</h2><div>{{ product.description|striptags|default:"Contact our desk for product details."|linebreaks }}</div></div><div><h2>Delivery &amp; collection</h2><div>{{ product.shipping_details|striptags|default:"Contact our desk to confirm delivery or collection arrangements."|linebreaks }}</div><p>Review your order total and available payment methods at checkout.</p></div></section>
+        {% if related_products %}<section class="sr-detail-related"><div class="sr-detail-section-heading"><div><p>EXPLORE MORE</p><h2>You may also like</h2></div><a href="{% url 'website:shop' %}">View collection →</a></div><div class="sr-product-grid">{% for related in related_products %}{% include 'website/partials/product_card.html' with product=related %}{% endfor %}</div></section>{% endif %}
     </div>
-</div>
+</main>
+<dialog id="srDetailZoom" class="sr-detail-dialog" aria-label="Enlarged product image"><button type="button" aria-label="Close enlarged image" data-close-zoom>×</button><img src="" alt="{{ product.title }}"></dialog>
+{% endblock %}
+{% block extra_js %}
+<script>
+(function () {
+    var main = document.getElementById('srDetailImage'), zoom = document.getElementById('srDetailZoom');
+    document.querySelectorAll('[data-detail-image]').forEach(function (button) {
+        button.addEventListener('click', function () {
+            main.src = button.dataset.detailImage;
+            document.querySelectorAll('[data-detail-image]').forEach(function (item) { item.setAttribute('aria-pressed', String(item === button)); });
+        });
+    });
+    var trigger = document.querySelector('[data-image-zoom]');
+    if (trigger) trigger.addEventListener('click', function () { zoom.querySelector('img').src = main.src; zoom.showModal(); });
+    zoom.querySelector('[data-close-zoom]').addEventListener('click', function () { zoom.close(); });
+    zoom.addEventListener('click', function (event) { if (event.target === zoom) zoom.close(); });
+    var quantity = document.getElementById('srProductQty');
+    if (quantity) quantity.addEventListener('change', function () { quantity.value = Math.min(Number(quantity.max), Math.max(1, parseInt(quantity.value, 10) || 1)); });
+})();
+</script>
 {% endblock %}

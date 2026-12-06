@@ -1,0 +1,19 @@
+<button type="button" class="sr-float sr-float-chat" id="srChatToggle" aria-label="Chat with us" aria-expanded="false" aria-controls="srChat">
+    <i class="fa-solid fa-headset"></i>
+</button>
+<section class="sr-chat" id="srChat" hidden aria-label="Shree Rudra assistant">
+    <header class="sr-chat-head">
+        <div class="sr-chat-avatar"><i class="fa-solid fa-gem"></i></div>
+        <div>
+            <strong>Shree Rudra Assistant</strong>
+            <span><i class="fa-solid fa-circle"></i> Online · replies instantly</span>
+        </div>
+        <button type="button" class="sr-chat-close" aria-label="Close chat"><i class="fa-solid fa-xmark"></i></button>
+    </header>
+    <div class="sr-chat-body" id="srChatBody" aria-live="polite"></div>
+    <div class="sr-chat-suggest" id="srChatSuggest"></div>
+    <form class="sr-chat-form" id="srChatForm" autocomplete="off">
+        <input type="text" name="message" maxlength="500" placeholder="Ask about rates, orders, timings..." aria-label="Your message">
+        <button type="submit" aria-label="Send"><i class="fa-solid fa-paper-plane"></i></button>
+    </form>
+</section>

@@ -11,23 +11,23 @@
             </a>
             <div class="product-item-badges">
                 {% if product.purity %}<span>{{ product.purity }}</span>{% endif %}
-                {% if not product.is_in_stock %}<span class="out">Out of stock</span>{% endif %}
+                {% if not product.is_orderable %}<span class="out">Out of stock</span>{% endif %}
             </div>
         </div>
         <div class="product-item-action">
             <ul>
                 <li><a href="{% url 'website:product_detail' product.slug %}" aria-label="View product"><img src="{% static 'website/cignet/images/icon-preview-primary.svg' %}" alt=""></a></li>
-                {% if product.is_in_stock %}<li><a href="#" data-add-to-cart="{{ product.slug }}" data-title="{{ product.title }}" aria-label="Add to cart"><img src="{% static 'website/cignet/images/icon-cart-primary.svg' %}" alt=""></a></li>{% endif %}
+                {% if product.is_orderable %}<li><a href="#" data-add-to-cart="{{ product.slug }}" data-title="{{ product.title }}" aria-label="Add to cart"><img src="{% static 'website/cignet/images/icon-cart-primary.svg' %}" alt=""></a></li>{% endif %}
             </ul>
         </div>
     </div>
     <div class="product-item-body">
         <div class="product-item-content">
             <h2 class="product-item-title"><a href="{% url 'website:product_detail' product.slug %}">{{ product.title }}</a></h2>
-            <p class="product-item-meta">{{ product.category.title }}{% if product.weight %} &middot; {{ product.weight|floatformat:"-3" }} g{% endif %}</p>
+            <p class="product-item-meta">{{ product.category.title }}{% if product.weight %} &middot; {{ product.weight_grams|decimal_text }} g{% endif %}</p>
         </div>
         <div class="product-item-price sr-card-price">
-            {% if product.is_in_stock %}<button type="button" class="sr-card-add" data-add-to-cart="{{ product.slug }}" data-title="{{ product.title }}" aria-label="Add {{ product.title }} to cart"><i class="fa-solid fa-bag-shopping"></i></button>{% endif %}
+            {% if product.is_orderable %}<button type="button" class="sr-card-add" data-add-to-cart="{{ product.slug }}" data-title="{{ product.title }}" aria-label="Add {{ product.title }} to cart"><i class="fa-solid fa-bag-shopping"></i></button>{% endif %}
             <h3>&#8377; {{ product.price|inr }}{% if product.old_price %} <span>&#8377; {{ product.old_price|inr }}</span>{% endif %}</h3>
         </div>
     </div>

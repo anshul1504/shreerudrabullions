@@ -24,3 +24,12 @@ def inr(value):
     if head:
         groups.insert(0, head)
     return f"{sign}{','.join(groups + [tail])}"
+
+
+@register.filter
+def decimal_text(value):
+    """Human-readable decimal without insignificant zeros or exponents."""
+    try:
+        return format(Decimal(str(value)).normalize(), "f")
+    except (InvalidOperation, ValueError, TypeError):
+        return value

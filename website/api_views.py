@@ -13,6 +13,7 @@ from rest_framework.parsers import MultiPartParser, FormParser
 
 from .models import (
     AboutPage,
+    BookingSettings,
     AppSignupRequest,
     AppProfileUpdateRequest,
     ContactEnquiry,
@@ -188,31 +189,50 @@ class ForgotPasswordView(APIView):
     permission_classes = [AllowAny]
 
     def post(self, request):
-        mobile = "".join(ch for ch in str(request.data.get("mobile", "")) if ch.isdigit())
-        if mobile.startswith("91") and len(mobile) == 12:
-            mobile = mobile[2:]
-        password = str(request.data.get("password", ""))
-        confirm_password = str(request.data.get("confirm_password", ""))
-        if len(mobile) != 10:
-            return Response({"detail": "Enter a valid 10 digit mobile number."}, status=status.HTTP_400_BAD_REQUEST)
-        if password != confirm_password:
-            return Response({"detail": "Password and confirm password must match."}, status=status.HTTP_400_BAD_REQUEST)
-        try:
-            validate_password(password)
-        except DjangoValidationError as exc:
-            return Response({"detail": " ".join(exc.messages)}, status=status.HTTP_400_BAD_REQUEST)
-        try:
-            signup = AppSignupRequest.objects.get(mobile=mobile, status=AppSignupRequest.STATUS_APPROVED)
-        except AppSignupRequest.DoesNotExist:
-            return Response({"detail": "Approved account not found for this mobile number."}, status=status.HTTP_404_NOT_FOUND)
-        user = User.objects.filter(username=mobile, is_active=True).first()
-        if not user:
-            return Response({"detail": "Active user account not found."}, status=status.HTTP_404_NOT_FOUND)
-        user.set_password(password)
-        user.save(update_fields=["password"])
-        signup.password_hash = user.password
-        signup.save(update_fields=["password_hash"])
-        return Response({"message": "Password reset ho gaya hai. Ab aap login kar sakte hain."})
+        # A mobile number and a new password do not prove account ownership.
+        # Keep the endpoint compatible with installed clients, without mutating
+        # credentials or revealing whether the supplied account exists.
+        return Response(
+            {"detail": "Please contact the Shree Rudra desk to verify your identity and recover your account."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+
+def _home_product_data(request, product):
+    photo = next(iter(product.images.all()), None)
+    return {
+        "id": product.id, "title": product.title, "slug": product.slug,
+        "category": product.category.title if product.category else "",
+        "metal_type": product.metal_type, "price": str(product.price),
+        "is_in_stock": product.is_in_stock and product.stock_quantity != 0,
+        "old_price": str(product.old_price) if product.old_price else "",
+        "image": _absolute_image_url(request, photo.image if photo else None),
+    }
+
+
+def _home_product_sections(request, catalogue, categories):
+    sections = []
+    metal_sets = []
+
+    def add(key, title, subtitle, products, metal="", query=""):
+        items = list(products[:6])
+        if items:
+            sections.append({"key": key, "title": title, "subtitle": subtitle,
+                             "metal": metal, "query": query,
+                             "products": [_home_product_data(request, p) for p in items]})
+        return {p.pk for p in items}
+
+    add("new_arrivals", "New Arrivals", "Fresh from our collection", catalogue)
+    for metal, title in (("gold", "Gold Collection"), ("silver", "Silver Collection")):
+        ids = add(metal, title, "Explore by metal", catalogue.filter(metal_type=metal), metal=metal)
+        if ids:
+            metal_sets.append(ids)
+    for category in categories[:4]:
+        items = list(catalogue.filter(category=category)[:6])
+        # Avoid repeating an identical metal collection under a category heading.
+        if items and {p.pk for p in items} not in metal_sets:
+            add("category_" + category.slug, category.title, "Shop the collection", items, query=category.title)
+    return sections
 
 
 class AppHomeAPIView(APIView):
@@ -222,7 +242,8 @@ class AppHomeAPIView(APIView):
         site = WebsiteSettings.objects.first()
         sliders = HomeSlider.objects.filter(is_active=True).order_by("position")
         all_categories = ProductCategory.objects.filter(is_active=True).order_by("position")
-        products = Product.objects.filter(is_active=True).select_related("category").order_by("-created_at", "-id")[:12]
+        catalogue = Product.objects.filter(is_active=True).select_related("category").prefetch_related("images").order_by("-created_at", "-id")
+        products = catalogue[:12]
         about = AboutPage.objects.prefetch_related("testimonials").first()
         return Response(
             {
@@ -230,6 +251,8 @@ class AppHomeAPIView(APIView):
                 "tagline": site.tagline if site else "",
                 "logo": _absolute_image_url(request, site.logo if site else None),
                 "phone": site.phone if site else "",
+                "booking_phone_numbers": site.booking_phone_numbers if site else [],
+                "help_phone_numbers": site.help_phone_numbers if site else [],
                 "address": site.address if site else "",
                 "footer_text": site.footer_text if site else "",
                 "weekday_label": site.weekday_label if site else "",
@@ -256,18 +279,8 @@ class AppHomeAPIView(APIView):
                     }
                     for category in all_categories
                 ],
-                "products": [
-                    {
-                        "id": product.id,
-                        "title": product.title,
-                        "slug": product.slug,
-                        "category": product.category.title if product.category else "",
-                        "price": str(product.price),
-                        "old_price": str(product.old_price) if product.old_price else "",
-                        "image": _absolute_image_url(request, product.images.first().image if product.images.exists() else None),
-                    }
-                    for product in products
-                ],
+                "products": [_home_product_data(request, product) for product in products],
+                "product_sections": _home_product_sections(request, catalogue, all_categories),
                 "testimonials": [
                     {
                         "name": testimonial.name,
@@ -421,18 +434,37 @@ class LiveRatesAPIView(APIView):
     permission_classes = [AllowAny]
 
     def get(self, request):
+        booking = BookingSettings.load()
+        buy_open = booking.is_enabled and booking.allow_buy
+        sell_open = booking.is_enabled and booking.allow_sell
+        if not buy_open and not sell_open:
+            booking_notice = "Buy / Sell is currently closed. " + booking.closed_message
+        elif not buy_open:
+            booking_notice = "Buy bookings are currently closed. Sell bookings are open."
+        elif not sell_open:
+            booking_notice = "Sell bookings are currently closed. Buy bookings are open."
+        else:
+            booking_notice = ""
         site = WebsiteSettings.objects.first()
         market = _fetch_market_bullion_rates()
         rate_rows, rate_source, rate_updated = get_bullion_rate_rows(site, market)
         return Response(
             {
                 "market_open": market.get("market_open", False),
+                "marquee_top": site.rates_marquee_top if site else "",
+                "marquee_bottom": "     •     ".join(filter(None, [booking_notice, site.rates_marquee_bottom if site else ""])),
+                "buy_booking_open": buy_open,
+                "booking_phone_numbers": site.booking_phone_numbers if site else [],
+                "help_phone_numbers": site.help_phone_numbers if site else [],
+                "sell_booking_open": sell_open,
+                "booking_notice": booking_notice,
                 "rate_source": rate_source,
                 "rate_updated": rate_updated,
                 "market_summary": get_market_summary(market),
                 "market_base_rates": get_market_base_rates(market),
                 "rows": get_our_rate_rows(rate_rows, settings_obj=True),
-            }
+            },
+            headers={"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0"},
         )
 
 
@@ -455,7 +487,7 @@ class ProductListAPIView(APIView):
                     "price": str(product.price),
                     "old_price": str(product.old_price) if product.old_price else "",
                     "weight": str(product.weight) if product.weight else "",
-                    "is_in_stock": product.is_in_stock,
+                    "is_in_stock": product.is_in_stock and product.stock_quantity != 0,
                     "image": _absolute_image_url(request, product.images.first().image if product.images.exists() else None),
                 }
             )
@@ -482,11 +514,13 @@ class ProductDetailAPIView(APIView):
                 "price": str(product.price),
                 "old_price": str(product.old_price) if product.old_price else "",
                 "weight": str(product.weight) if product.weight else "",
+                "weight_grams": str(product.weight_grams) if product.weight_grams is not None else "",
+                "max_quantity": product.max_order_quantity,
                 "making_charges": str(product.making_charges) if product.making_charges else "",
                 "hallmark": product.hallmark,
                 "description": product.description,
                 "shipping_details": product.shipping_details,
-                "is_in_stock": product.is_in_stock,
+                "is_in_stock": product.is_in_stock and product.stock_quantity != 0,
                 "images": [
                     _absolute_image_url(request, image.image)
                     for image in product.images.all()
@@ -528,6 +562,8 @@ class ContactAPIView(APIView):
         return Response(
             {
                 "phone": site.phone if site else "",
+                "booking_phone_numbers": site.booking_phone_numbers if site else [],
+                "help_phone_numbers": site.help_phone_numbers if site else [],
                 "email": site.email if site else "",
                 "address": site.address if site else "",
                 "footer_phone_numbers": [

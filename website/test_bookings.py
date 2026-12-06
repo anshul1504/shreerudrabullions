@@ -97,6 +97,25 @@ class BookingTests(TestCase):
     def book(self, token, note=""):
         return self.client.post("/api/v1/bookings/", {"quote_token": token, "note": note}, format="json")
 
+    def test_quote_retry_returns_same_booking(self):
+        token = self.quote().data["quote_token"]
+        first, retry = self.book(token), self.book(token)
+        self.assertEqual(first.status_code, 201)
+        self.assertEqual(retry.status_code, 200)
+        self.assertEqual(first.data["booking"]["id"], retry.data["booking"]["id"])
+        self.assertEqual(RateBooking.objects.count(), 1)
+
+    def test_new_quotes_have_distinct_identifiers(self):
+        self.assertNotEqual(self.quote().data["quote_token"], self.quote().data["quote_token"])
+
+    def test_side_disabled_after_quote_is_rejected(self):
+        token = self.quote().data["quote_token"]
+        settings = BookingSettings.load()
+        settings.allow_buy = False
+        settings.save()
+        self.assertEqual(self.book(token).status_code, 400)
+        self.assertEqual(RateBooking.objects.count(), 0)
+
     def test_quote_needs_login(self):
         response = APIClient().post("/api/v1/bookings/quote/", {}, format="json")
 

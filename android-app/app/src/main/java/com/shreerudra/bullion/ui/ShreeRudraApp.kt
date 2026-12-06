@@ -135,28 +135,25 @@ private val Muted = Color(0xFF6F6B62)
 private val TextDark = Color(0xFF181A20)
 private val BuyGreen = Color(0xFF006A3A)
 private val SellRed = Color(0xFF9E1111)
-private val Poppins = FontFamily(
-    Font(R.font.poppins_regular, FontWeight.Normal),
-    Font(R.font.poppins_bold, FontWeight.Bold),
-    Font(R.font.poppins_extrabold, FontWeight.ExtraBold),
-)
+private val Inter = com.shreerudra.bullion.ui.shop.Sr.Sans
+private val Playfair = com.shreerudra.bullion.ui.shop.Sr.Serif
 private val DefaultTypography = Typography()
 private val AppTypography = Typography(
-    displayLarge = DefaultTypography.displayLarge.copy(fontFamily = Poppins),
-    displayMedium = DefaultTypography.displayMedium.copy(fontFamily = Poppins),
-    displaySmall = DefaultTypography.displaySmall.copy(fontFamily = Poppins),
-    headlineLarge = DefaultTypography.headlineLarge.copy(fontFamily = Poppins),
-    headlineMedium = DefaultTypography.headlineMedium.copy(fontFamily = Poppins),
-    headlineSmall = DefaultTypography.headlineSmall.copy(fontFamily = Poppins),
-    titleLarge = DefaultTypography.titleLarge.copy(fontFamily = Poppins),
-    titleMedium = DefaultTypography.titleMedium.copy(fontFamily = Poppins),
-    titleSmall = DefaultTypography.titleSmall.copy(fontFamily = Poppins),
-    bodyLarge = DefaultTypography.bodyLarge.copy(fontFamily = Poppins, fontSize = 17.sp, lineHeight = 25.sp),
-    bodyMedium = DefaultTypography.bodyMedium.copy(fontFamily = Poppins, fontSize = 15.sp, lineHeight = 22.sp),
-    bodySmall = DefaultTypography.bodySmall.copy(fontFamily = Poppins, fontSize = 13.sp, lineHeight = 19.sp),
-    labelLarge = DefaultTypography.labelLarge.copy(fontFamily = Poppins, fontSize = 15.sp),
-    labelMedium = DefaultTypography.labelMedium.copy(fontFamily = Poppins, fontSize = 13.sp),
-    labelSmall = DefaultTypography.labelSmall.copy(fontFamily = Poppins, fontSize = 12.sp),
+    displayLarge = DefaultTypography.displayLarge.copy(fontFamily = Playfair),
+    displayMedium = DefaultTypography.displayMedium.copy(fontFamily = Playfair),
+    displaySmall = DefaultTypography.displaySmall.copy(fontFamily = Playfair),
+    headlineLarge = DefaultTypography.headlineLarge.copy(fontFamily = Playfair),
+    headlineMedium = DefaultTypography.headlineMedium.copy(fontFamily = Playfair),
+    headlineSmall = DefaultTypography.headlineSmall.copy(fontFamily = Playfair),
+    titleLarge = DefaultTypography.titleLarge.copy(fontFamily = Playfair),
+    titleMedium = DefaultTypography.titleMedium.copy(fontFamily = Inter),
+    titleSmall = DefaultTypography.titleSmall.copy(fontFamily = Inter),
+    bodyLarge = DefaultTypography.bodyLarge.copy(fontFamily = Inter, fontSize = 17.sp, lineHeight = 25.sp),
+    bodyMedium = DefaultTypography.bodyMedium.copy(fontFamily = Inter, fontSize = 15.sp, lineHeight = 22.sp),
+    bodySmall = DefaultTypography.bodySmall.copy(fontFamily = Inter, fontSize = 13.sp, lineHeight = 19.sp),
+    labelLarge = DefaultTypography.labelLarge.copy(fontFamily = Inter, fontSize = 15.sp),
+    labelMedium = DefaultTypography.labelMedium.copy(fontFamily = Inter, fontSize = 13.sp),
+    labelSmall = DefaultTypography.labelSmall.copy(fontFamily = Inter, fontSize = 12.sp),
 )
 
 private enum class AuthMode {
