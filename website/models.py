@@ -420,6 +420,10 @@ class ContactEnquiry(models.Model):
 
     created_at = models.DateTimeField(auto_now_add=True)
 
+    class Meta:
+        verbose_name = "Contact enquiry"
+        verbose_name_plural = "Contact enquiries"
+
     def __str__(self):
         return f"{self.name} - {self.email}"
 
@@ -600,6 +604,8 @@ class ProductCategory(models.Model):
 
     class Meta:
         ordering = ["position"]
+        verbose_name = "Product category"
+        verbose_name_plural = "Product categories"
 
 
 class ProductSubCategory(models.Model):
@@ -615,6 +621,8 @@ class ProductSubCategory(models.Model):
 
     class Meta:
         ordering = ["position", "title"]
+        verbose_name = "Product sub-category"
+        verbose_name_plural = "Product sub-categories"
 
     def __str__(self):
         return f"{self.category.title} - {self.title}"

@@ -16,6 +16,15 @@ import os
 import sys
 from django.core.exceptions import ImproperlyConfigured
 
+# Old Linux servers (AlmaLinux 8) ship an SQLite too old for Django 5;
+# use the bundled pysqlite3 build when it is installed.
+try:
+    import pysqlite3
+
+    sys.modules["sqlite3"] = pysqlite3
+except ImportError:
+    pass
+
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -195,11 +204,19 @@ JAZZMIN_SETTINGS = {
     ],
     "order_with_respect_to": [
         "website", "auth",
-        "website.Order", "website.RateBooking", "website.Product", "website.ProductCategory",
-        "website.ProductSubCategory", "website.Coupon", "website.CustomerAddress",
-        "website.LiveRateSettings", "website.BookingSettings", "website.ShopSettings",
-        "website.WebsiteSettings", "website.HomeSlider", "website.AppSignupRequest",
-        "website.ContactEnquiry", "auth.User",
+        # Sales
+        "website.Order", "website.RateBooking", "website.Coupon", "website.CustomerAddress",
+        # Live rates
+        "website.LiveRateSettings", "website.BookingSettings", "website.RateAlertSettings",
+        "website.RateAlertEvent", "website.OurRatesSettings",
+        # Catalogue
+        "website.Product", "website.ProductCategory", "website.ProductSubCategory", "website.ShopSettings",
+        # Customers
+        "website.AppSignupRequest", "website.AppProfileUpdateRequest", "website.ContactEnquiry",
+        # Website & app content
+        "website.WebsiteSettings", "website.HomeSlider", "website.AboutPage", "website.PageHeader",
+        "website.StoreLocation", "website.CommunitySection", "website.Testimonial",
+        "auth.User", "auth.Group",
     ],
     "icons": {
         "auth.user": "fas fa-users", "auth.group": "fas fa-user-shield",
@@ -256,3 +273,11 @@ RAZORPAY_KEY_ID = os.getenv("RAZORPAY_KEY_ID", "")
 RAZORPAY_KEY_SECRET = os.getenv("RAZORPAY_KEY_SECRET", "")
 
 RAZORPAY_WEBHOOK_SECRET = os.getenv("RAZORPAY_WEBHOOK_SECRET", "")
+
+if not DEBUG:
+    SECURE_SSL_REDIRECT = os.getenv("SECURE_SSL_REDIRECT", "True").lower() == "true"
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_CONTENT_TYPE_NOSNIFF = True
+    X_FRAME_OPTIONS = "DENY"

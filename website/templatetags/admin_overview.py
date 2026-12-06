@@ -14,6 +14,7 @@ def business_overview(context):
     definitions = [
         ("Order", "Orders", "fas fa-shopping-bag", {"status": "placed"}, "awaiting confirmation"),
         ("RateBooking", "Rate bookings", "fas fa-chart-line", {"status": "pending"}, "awaiting confirmation"),
+        ("AppSignupRequest", "App sign-ups", "fas fa-user-plus", {"status": "pending"}, "waiting for approval"),
         ("Product", "Products", "fas fa-gem", {"is_active": True, "is_in_stock": True}, "active and in stock"),
         ("ContactEnquiry", "Enquiries", "fas fa-inbox", None, "customer messages"),
     ]
@@ -46,3 +47,38 @@ def business_overview(context):
                 "url": reverse("admin:website_order_change", args=[order.pk]),
             })
     return {"cards": cards, "orders": orders}
+
+
+# Admin sections, in the order the business uses them. Models not listed
+# here still show up under "Other" so nothing is ever hidden by accident.
+ADMIN_SECTIONS = (
+    ("Sales", "fas fa-shopping-bag", "Orders, rate bookings and offers",
+     ("Order", "RateBooking", "Coupon", "CustomerAddress")),
+    ("Live rates", "fas fa-chart-line", "Rate margins, booking hours and alerts",
+     ("LiveRateSettings", "BookingSettings", "RateAlertSettings", "RateAlertEvent", "OurRatesSettings")),
+    ("Catalogue", "fas fa-gem", "Products, categories and shop charges",
+     ("Product", "ProductCategory", "ProductSubCategory", "ShopSettings")),
+    ("Customers", "fas fa-users", "Accounts, approvals and messages",
+     ("AppSignupRequest", "AppProfileUpdateRequest", "User", "Group", "ContactEnquiry")),
+    ("Website & app content", "fas fa-desktop", "Phone numbers, banners and pages",
+     ("WebsiteSettings", "HomeSlider", "AboutPage", "PageHeader", "StoreLocation",
+      "CommunitySection", "Testimonial")),
+)
+
+
+@register.simple_tag
+def admin_sections(app_list):
+    """Regroup Django's per-app model list into business sections."""
+    models = {}
+    for app in app_list:
+        for model in app.get("models", []):
+            models[model.get("object_name")] = model
+    sections = []
+    for title, icon, caption, names in ADMIN_SECTIONS:
+        items = [models.pop(name) for name in names if name in models]
+        if items:
+            sections.append({"title": title, "icon": icon, "caption": caption, "models": items})
+    if models:
+        sections.append({"title": "Other", "icon": "fas fa-ellipsis-h", "caption": "",
+                         "models": list(models.values())})
+    return sections

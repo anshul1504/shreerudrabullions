@@ -19,11 +19,14 @@
             {% for order in overview.orders %}<tr><td><a href="{{ order.url }}">{{ order.number }}</a><small class="d-block text-muted">{{ order.customer }}</small></td><td>₹ {{ order.total|floatformat:2 }}</td><td><span class="sr-admin-status">{{ order.status }}</span></td></tr>{% endfor %}
             </tbody></table></div></div>
         {% endif %}
-        {% for app in dashboard_list %}
-            <div class="card"><div class="card-header"><h3 class="card-title">{{ app.name }} management</h3></div><div class="sr-admin-models">
-            {% for model in app.models %}<div class="sr-admin-model"><div><i class="{{ model.icon|default:'fas fa-circle' }}" aria-hidden="true"></i>{% if model.url %}<a href="{{ model.url }}">{{ model.name }}</a>{% else %}<span>{{ model.name }}</span>{% endif %}</div>{% if model.add_url %}<a class="sr-admin-add" href="{{ model.add_url }}" aria-label="Add {{ model.name }}"><i class="fas fa-plus" aria-hidden="true"></i> Add</a>{% endif %}</div>{% endfor %}
+        {% admin_sections dashboard_list as sections %}
+        <div class="sr-admin-sections">
+        {% for section in sections %}
+            <div class="card sr-admin-section"><div class="card-header"><h3 class="card-title"><i class="{{ section.icon }} mr-2" aria-hidden="true"></i>{{ section.title }}</h3>{% if section.caption %}<small class="d-block text-muted">{{ section.caption }}</small>{% endif %}</div><div class="sr-admin-models">
+            {% for model in section.models %}<div class="sr-admin-model"><div><i class="{{ model.icon|default:'fas fa-circle' }}" aria-hidden="true"></i>{% if model.url %}<a href="{{ model.url }}">{{ model.name }}</a>{% else %}<span>{{ model.name }}</span>{% endif %}</div>{% if model.add_url %}<a class="sr-admin-add" href="{{ model.add_url }}" aria-label="Add {{ model.name }}"><i class="fas fa-plus" aria-hidden="true"></i> Add</a>{% endif %}</div>{% endfor %}
             </div></div>
         {% empty %}<div class="card card-body">No management sections are available for this account. Contact your administrator for access.</div>{% endfor %}
+        </div>
         </section>
         <aside class="card sr-admin-activity"><div class="card-header"><h3 class="card-title">Your recent activity</h3></div><div class="card-body">
             {% get_admin_log 8 as admin_log for_user user %}

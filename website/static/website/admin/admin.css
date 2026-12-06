@@ -58,7 +58,7 @@ textarea.form-control { min-height: 110px; }
 .sr-admin-welcome h2 { font-size: 25px; letter-spacing: -.5px; margin: 9px 0; }
 .sr-admin-welcome p { color: #d1c7b5; font-size: 13px; margin: 0; }
 .sr-admin-welcome .btn { flex-shrink: 0; }
-.sr-admin-metrics { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 16px; margin-bottom: 22px; }
+.sr-admin-metrics { display: grid; grid-template-columns: repeat(auto-fit,minmax(190px,1fr)); gap: 16px; margin-bottom: 22px; }
 .sr-admin-metric { background: #fff; border: 1px solid var(--sr-admin-border); border-radius: 12px; padding: 18px; display: flex; flex-direction: column; color: #211e18; transition: border-color .2s; }
 .sr-admin-metric:hover { border-color: #b78a34; color: #211e18; }
 .sr-admin-metric span { font-size: 12px; font-weight: 600; color: #706b62; }
@@ -127,3 +127,10 @@ body.accent-warning .nav-tabs .nav-link { color: #706b62 !important; }
 body.accent-warning .nav-tabs .nav-link.active { color: #89621d !important; }
 body.accent-warning a.sr-admin-metric { color: #211e18 !important; }
 input[type=checkbox] { accent-color: #977024; }
+
+/* Grouped business sections on the admin home */
+.sr-admin-sections { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.sr-admin-section { margin-bottom: 0; }
+.sr-admin-section .sr-admin-models { grid-template-columns: 1fr; }
+.sr-admin-section .card-header small { margin-top: 2px; font-size: 12px; }
+@media (max-width: 991px) { .sr-admin-sections { grid-template-columns: 1fr; } }
