@@ -512,17 +512,7 @@ fun RatesScreen() {
     var showContacts by remember { mutableStateOf(false) }
     var booking by remember { mutableStateOf<Pair<RateRow, String>?>(null) }
     val data = rates.data
-    val marble = !Appearance.dark
-    val panel = if (marble) Color.White.copy(alpha = 0.78f) else Sr.Surface
     Box(Modifier.fillMaxSize().background(Sr.Surface)) {
-    if (marble) {
-        Image(
-            painterResource(R.drawable.rates_marble_bg),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.matchParentSize(),
-        )
-    }
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -535,7 +525,7 @@ fun RatesScreen() {
             Text("Updated ${data?.rate_updated.orEmpty().substringAfterLast(" ").ifBlank { "-" }}", style = sans(10, RateMuted), maxLines = 1)
             Spacer(Modifier.height(8.dp))
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).background(panel).border(1.dp, RateGridLine, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 7.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).background(Sr.Surface).border(1.dp, RateGridLine, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 MarketTile("USD / INR", data?.market_summary?.usd_inr.orEmpty(), Modifier.weight(1f))
@@ -566,20 +556,15 @@ fun RatesScreen() {
                 }
             }
             rows.forEachIndexed { index, row ->
-                val rowColor = when {
-                    !marble -> if (index % 2 == 0) Sr.Surface else Sr.Cream
-                    index % 2 == 0 -> Color.White.copy(alpha = 0.82f)
-                    else -> Color(0xFFFBF6EC).copy(alpha = 0.74f)
-                }
-                CompactRateRow(row, rates, Modifier.weight(1f).background(rowColor)) { side ->
+                CompactRateRow(row, rates, Modifier.weight(1f).background(if (index % 2 == 0) Sr.Surface else Sr.Cream)) { side ->
                     Auth.require("Login or create a free account to book ${row.label}.") { booking = row to side }
                 }
             }
         }
         }
         Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp).padding(top = 8.dp)
-            .clip(RoundedCornerShape(6.dp)).background(panel).border(1.dp, RateGridLine, RoundedCornerShape(6.dp))) {
-            Row(Modifier.fillMaxWidth().background(if (marble) Color(0xFFFBF6EC).copy(alpha = 0.85f) else Sr.Cream).rateTableLines().padding(vertical = 5.dp)) {
+            .clip(RoundedCornerShape(6.dp)).background(Sr.Surface).border(1.dp, RateGridLine, RoundedCornerShape(6.dp))) {
+            Row(Modifier.fillMaxWidth().background(Sr.Cream).rateTableLines().padding(vertical = 5.dp)) {
                 Text("FUTURES", style = sans(10, Sr.Text, FontWeight.SemiBold), modifier = Modifier.weight(0.46f).padding(start = 8.dp))
                 Text("BUY", style = sans(10, Sr.Text, FontWeight.SemiBold), textAlign = TextAlign.Center, modifier = Modifier.weight(0.27f))
                 Text("SELL", style = sans(10, Sr.Text, FontWeight.SemiBold), textAlign = TextAlign.Center, modifier = Modifier.weight(0.27f))
@@ -620,7 +605,7 @@ private fun RateMarquee(text: String) {
     }
 }
 
-private val RateGridLine get() = if (Appearance.dark) Color(0xFF383838) else Color(0xFFD9C79F)
+private val RateGridLine get() = if (Appearance.dark) Color(0xFF383838) else Color(0xFFD8DADF)
 private val RateMuted get() = Sr.Text
 
 /** Shared boundaries keep the header and every rate cell in the same grid. */
