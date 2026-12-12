@@ -1,6 +1,7 @@
 package com.shreerudra.bullion.ui.shop
 
 import androidx.compose.animation.animateColorAsState
+import com.shreerudra.bullion.data.UpdateGate
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Surface
 import androidx.compose.animation.AnimatedVisibility
@@ -159,6 +160,7 @@ private val tabs = listOf(
 @Composable
 fun ShopApp() {
     var showSplash by remember { mutableStateOf(true) }
+    val updateRequired by UpdateGate.required.collectAsState()
     LaunchedEffect(Unit) {
         Auth.sync()
         delay(1300)
@@ -167,6 +169,7 @@ fun ShopApp() {
     Box(Modifier.fillMaxSize().background(Sr.Cream)) {
         if (!showSplash) MainShell()
         AnimatedVisibility(showSplash, enter = fadeIn(), exit = fadeOut()) { Splash() }
+        updateRequired?.let { UpdateRequiredScreen(it) }
     }
 }
 

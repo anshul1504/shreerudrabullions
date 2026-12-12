@@ -879,3 +879,28 @@ class DeviceTokenAdmin(admin.ModelAdmin):
                 "Notifications from Shree Rudra Bullion are working.", {"type": "test"}, channel=channel))
         self.message_user(request, f"Sent {sent} of {queryset.count()} test notifications.",
                           messages.SUCCESS if sent else messages.WARNING)
+
+
+from .models import AppUpdateSettings
+
+
+@admin.register(AppUpdateSettings)
+class AppUpdateSettingsAdmin(SingletonAdminMixin, admin.ModelAdmin):
+    fieldsets = (
+        ("Mandatory update", {
+            "description": "Customers on an older Android app see this message and cannot use the app until they update. "
+                           "Raise the minimum only after the new version is live on the Play Store.",
+            "fields": ("min_android_version_code", "message", "play_store_url"),
+        }),
+    )
+
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        from .app_version import clear_cache
+        clear_cache()
+
+    def has_add_permission(self, request):
+        return not AppUpdateSettings.objects.exists()
+
+    def has_delete_permission(self, request, obj=None):
+        return False

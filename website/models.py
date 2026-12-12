@@ -1048,6 +1048,35 @@ class RateAlertEvent(models.Model):
         return f"{self.label}: {self.change:+} ({self.status})"
 
 
+DEFAULT_UPDATE_MESSAGE = (
+    "नया अपडेट उपलब्ध है। ऐप चलाने के लिए Play Store से अपडेट करें।\n"
+    "A new version is available. Please update the app from the Play Store to continue."
+)
+
+
+class AppUpdateSettings(models.Model):
+    min_android_version_code = models.PositiveIntegerField(
+        default=0,
+        verbose_name="Minimum Android version code",
+        help_text="Android apps older than this cannot be used until they update. 0 turns this off. "
+                  "Version codes: 1.1.4 = 11, 1.1.5 = 12, 1.1.6 = 13. "
+                  "Only raise it after that version is live on the Play Store.",
+    )
+    message = models.TextField(default=DEFAULT_UPDATE_MESSAGE, help_text="Shown to customers on an outdated app.")
+    play_store_url = models.URLField(default="https://play.google.com/store/apps/details?id=com.shreerudra.bullion")
+
+    class Meta:
+        verbose_name = "App update settings"
+        verbose_name_plural = "App update settings"
+
+    def __str__(self):
+        return "Mandatory app update"
+
+    @classmethod
+    def load(cls):
+        return cls.objects.get_or_create(pk=1)[0]
+
+
 class DeviceToken(models.Model):
     """A phone that can receive push notifications (customer app or the admin app)."""
     APP_CUSTOMER = "customer"

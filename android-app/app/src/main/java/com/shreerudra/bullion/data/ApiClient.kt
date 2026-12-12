@@ -19,6 +19,7 @@ object ApiClient {
     }
 
     private val tokenRefreshClient = OkHttpClient.Builder()
+        .addInterceptor(UpdateGate.interceptor)
         .connectTimeout(6, TimeUnit.SECONDS)
         .readTimeout(10, TimeUnit.SECONDS)
         .build()
@@ -74,6 +75,7 @@ object ApiClient {
     }
 
     private val client = OkHttpClient.Builder()
+        .addInterceptor(UpdateGate.interceptor)
         .addInterceptor(logging)
         .authenticator(tokenAuthenticator)
         .connectTimeout(6, TimeUnit.SECONDS)
