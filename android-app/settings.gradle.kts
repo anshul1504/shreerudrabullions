@@ -16,3 +16,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "ShreeRudraBullion"
 include(":app")
+include(":admin")

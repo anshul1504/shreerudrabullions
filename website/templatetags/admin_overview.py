@@ -54,8 +54,8 @@ def business_overview(context):
 ADMIN_SECTIONS = (
     ("Sales", "fas fa-shopping-bag", "Orders, rate bookings and offers",
      ("Order", "RateBooking", "Coupon", "CustomerAddress")),
-    ("Live rates", "fas fa-chart-line", "Rate margins, booking hours and alerts",
-     ("LiveRateSettings", "BookingSettings", "RateAlertSettings", "RateAlertEvent", "OurRatesSettings")),
+    ("Live rates", "fas fa-chart-line", "Rate margins, booking hours and notifications",
+     ("LiveRateSettings", "BookingSettings", "RateAlertSettings", "RateAlertEvent", "OurRatesSettings", "DeviceToken")),
     ("Catalogue", "fas fa-gem", "Products, categories and shop charges",
      ("Product", "ProductCategory", "ProductSubCategory", "ShopSettings")),
     ("Customers", "fas fa-users", "Accounts, approvals and messages",

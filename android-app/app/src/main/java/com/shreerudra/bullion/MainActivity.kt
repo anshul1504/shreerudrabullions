@@ -91,6 +91,7 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
         FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
             if (token.isNotBlank()) {
                 SessionStore.updateFcmToken(token)
+                com.shreerudra.bullion.data.DeviceRegistration.sync()
             }
         }
     }

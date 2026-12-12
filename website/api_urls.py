@@ -11,6 +11,7 @@ urlpatterns = [
     path("auth/login/", api_views.MobileLoginView.as_view(), name="login"),
     path("auth/forgot-password/", api_views.ForgotPasswordView.as_view(), name="forgot_password"),
     path("auth/refresh/", TokenRefreshView.as_view(), name="token_refresh"),
+    path("devices/", api_views.DeviceTokenView.as_view(), name="devices"),
     path("profile/", api_views.ProfileView.as_view(), name="profile"),
     path("profile/update-request/", api_views.ProfileUpdateRequestView.as_view(), name="profile_update_request"),
     path("profile/delete-account/", api_views.DeleteAccountView.as_view(), name="delete_account"),

@@ -1,0 +1,8 @@
+<resources>
+    <style name="AdminTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#111111</item>
+        <item name="android:statusBarColor">#111111</item>
+        <item name="android:navigationBarColor">#111111</item>
+        <item name="android:colorAccent">#C9A24A</item>
+    </style>
+</resources>

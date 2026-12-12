@@ -1,0 +1,246 @@
+/*
+ * SRB Admin Android app skin.
+ * Every rule is scoped to html.sr-app, which is only set inside the app's WebView,
+ * so the desktop admin is untouched. One set of tokens drives every screen.
+ */
+html.sr-app {
+  --sr-bg: #f4f1ea;
+  --sr-card: #ffffff;
+  --sr-ink: #17140f;
+  --sr-muted: #7b7366;
+  --sr-line: #ebe5d8;
+  --sr-gold: #c9a24a;
+  --sr-gold-ink: #8a6a1f;
+  --sr-gold-soft: #f7efdc;
+  --sr-radius: 16px;
+}
+
+/* ---------- Shell ---------- */
+html.sr-app body,
+html.sr-app .content-wrapper { background: var(--sr-bg) !important; color: var(--sr-ink); }
+html.sr-app body { font-size: 15px; -webkit-tap-highlight-color: transparent; }
+html.sr-app .content { padding: 12px 12px 20px !important; }
+html.sr-app .content > .container-fluid,
+html.sr-app #content-main { padding: 0 !important; }
+html.sr-app .content .row { margin-left: 0; margin-right: 0; }
+html.sr-app .content [class*="col-"] { padding-left: 0; padding-right: 0; }
+html.sr-app .alert { border-radius: 12px !important; padding: 10px 14px !important; font-size: 14px; margin-bottom: 12px !important; }
+
+/* ---------- Cards ---------- */
+html.sr-app .card {
+  background: var(--sr-card) !important;
+  border: 1px solid var(--sr-line) !important;
+  border-radius: var(--sr-radius) !important;
+  box-shadow: 0 1px 2px rgba(23, 20, 15, .04) !important;
+  margin-bottom: 12px !important;
+  overflow: hidden;
+}
+html.sr-app .card .card { border: 0 !important; box-shadow: none !important; margin: 0 !important; border-radius: 0 !important; }
+html.sr-app .card-header { background: transparent !important; border-bottom: 1px solid var(--sr-line) !important; padding: 12px 14px !important; }
+html.sr-app .card-title, html.sr-app .card-header strong { font-size: 15px !important; font-weight: 700; color: var(--sr-ink); }
+html.sr-app .card-body, html.sr-app .p-5 { padding: 14px !important; }
+
+/* ---------- Buttons ---------- */
+html.sr-app .btn { min-height: 44px; border-radius: 12px !important; font-weight: 600; box-shadow: none !important; }
+html.sr-app .btn-sm { min-height: 36px; }
+
+/* ---------- Forms ---------- */
+html.sr-app .form-group { margin-bottom: 14px !important; }
+html.sr-app .form-group > .row { display: block; margin: 0; }
+html.sr-app .form-group > .row > label {
+  display: block; max-width: none; width: 100%; padding: 0; margin: 0 0 6px;
+  font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--sr-muted);
+}
+html.sr-app .form-group > .row > div[class*="col"] { max-width: 100%; width: 100%; flex: none; padding: 0; }
+html.sr-app input.form-control, html.sr-app select, html.sr-app .vTextField, html.sr-app .vIntegerField,
+html.sr-app input[type="text"], html.sr-app input[type="number"], html.sr-app input[type="email"],
+html.sr-app input[type="tel"], html.sr-app input[type="url"], html.sr-app input[type="password"], html.sr-app input[type="search"] {
+  width: 100% !important; max-width: none !important; height: 48px !important;
+  border: 1px solid var(--sr-line) !important; border-radius: 12px !important;
+  background: #fbfaf7 !important; color: var(--sr-ink) !important; font-size: 16px !important; padding: 0 14px !important;
+  box-shadow: none !important;
+}
+html.sr-app textarea { width: 100% !important; border: 1px solid var(--sr-line) !important; border-radius: 12px !important; background: #fbfaf7 !important; font-size: 16px !important; padding: 12px 14px !important; }
+html.sr-app input:focus, html.sr-app select:focus, html.sr-app textarea:focus { border-color: var(--sr-gold) !important; box-shadow: 0 0 0 3px rgba(201, 162, 74, .2) !important; outline: none; }
+html.sr-app .select2-container { width: 100% !important; }
+html.sr-app .select2-container .select2-selection { min-height: 48px; border-radius: 12px !important; border-color: var(--sr-line) !important; }
+html.sr-app .readonly { font-size: 15px; font-weight: 500; color: var(--sr-ink); padding: 2px 0; word-break: break-word; }
+html.sr-app .help-block { font-size: 12px; color: var(--sr-muted); margin-top: 4px; }
+html.sr-app .help-block:empty { display: none; }
+
+/* Checkboxes become switches inside one tidy row (see app-mode.js). */
+html.sr-app .sr-switch {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 12px 14px; margin: 0 0 8px; border: 1px solid var(--sr-line); border-radius: 12px; background: #fbfaf7;
+  font-size: 15px; font-weight: 600; color: var(--sr-ink);
+}
+html.sr-app input[type="checkbox"].sr-toggle {
+  -webkit-appearance: none; appearance: none; flex: none; width: 46px; height: 28px; border-radius: 28px;
+  background: #d9d3c6; position: relative; margin: 0; cursor: pointer; transition: background .15s;
+}
+html.sr-app input[type="checkbox"].sr-toggle::after {
+  content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .25); transition: transform .15s;
+}
+html.sr-app input[type="checkbox"].sr-toggle:checked { background: var(--sr-gold); }
+html.sr-app input[type="checkbox"].sr-toggle:checked::after { transform: translateX(18px); }
+
+/* Tabs → one scrollable row of pills. */
+html.sr-app .nav-tabs { flex-wrap: nowrap; overflow-x: auto; border: 0 !important; gap: 8px; padding: 2px 0 12px; scrollbar-width: none; }
+html.sr-app .nav-tabs::-webkit-scrollbar { display: none; }
+html.sr-app .nav-tabs .nav-item { flex: none; margin: 0 !important; }
+html.sr-app .nav-tabs .nav-link {
+  white-space: nowrap; border: 1px solid var(--sr-line) !important; border-radius: 999px !important;
+  padding: 8px 14px !important; font-size: 14px; font-weight: 600; color: var(--sr-muted) !important; background: #fff !important;
+}
+html.sr-app .nav-tabs .nav-link.active { background: var(--sr-ink) !important; color: var(--sr-gold) !important; border-color: var(--sr-ink) !important; }
+html.sr-app .card-tabs > .card-header, html.sr-app .card-outline-tabs > .card-header { border: 0 !important; padding: 12px 12px 0 !important; }
+
+/* Save bar sticks to the bottom; secondary actions sit underneath as small chips. */
+html.sr-app #jazzy-actions { padding: 0 !important; background: transparent !important; border: 0 !important; box-shadow: none !important; }
+html.sr-app #jazzy-actions > div:first-child {
+  position: sticky; bottom: 0; z-index: 20; display: flex; flex-wrap: wrap; gap: 8px;
+  margin: 0 -12px; padding: 10px 12px; background: rgba(244, 241, 234, .96); border-top: 1px solid var(--sr-line);
+}
+html.sr-app #jazzy-actions .form-group { margin: 0 !important; flex: 1 1 40%; }
+html.sr-app #jazzy-actions input[name="_save"] { background: var(--sr-ink) !important; color: var(--sr-gold) !important; border: 0 !important; height: 50px; font-size: 16px; }
+html.sr-app #jazzy-actions input[name="_continue"], html.sr-app #jazzy-actions input[name="_addanother"], html.sr-app #jazzy-actions input[name="_saveasnew"] {
+  background: #fff !important; color: var(--sr-ink) !important; border: 1px solid var(--sr-line) !important; height: 50px; font-size: 14px;
+}
+html.sr-app #jazzy-actions .form-group:has(a.btn-danger) { flex: 0 0 100%; order: 9; }
+html.sr-app #jazzy-actions a.btn-danger { background: transparent !important; color: #b3261e !important; border: 0 !important; min-height: 36px; font-size: 14px; }
+html.sr-app .object-tools { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 12px 0 0 !important; margin: 0 !important; }
+html.sr-app .object-tools li { list-style: none; }
+html.sr-app .object-tools a, html.sr-app .object-tools .btn {
+  display: inline-flex; align-items: center; min-height: 36px !important; padding: 0 14px !important; border-radius: 999px !important;
+  border: 1px solid var(--sr-line) !important; background: #fff !important; color: var(--sr-gold-ink) !important; font-size: 13px; font-weight: 600; width: auto !important;
+}
+
+/* Inline tables (order items etc.) scroll sideways inside their card instead of the whole page. */
+html.sr-app .inline-group .table-responsive, html.sr-app .tabular { overflow-x: auto; }
+
+/* ---------- Lists ---------- */
+html.sr-app #change-list-date-hierarchy { display: none !important; }
+html.sr-app .page-actions { padding: 0 0 10px !important; justify-content: flex-start !important; }
+html.sr-app #change-list-filters { padding: 0 0 10px !important; }
+html.sr-app #changelist-search { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+html.sr-app #changelist-search .form-group { margin: 0 !important; }
+html.sr-app #changelist-search .sr-search-row { display: flex; gap: 8px; width: 100%; }
+html.sr-app #changelist-search .sr-search-row .form-group:first-child { flex: 1; }
+html.sr-app #search_group { display: flex; gap: 8px; align-items: center; }
+html.sr-app #search_group .small { display: none; }
+html.sr-app .sr-filter-btn {
+  display: inline-flex; align-items: center; gap: 6px; height: 48px; padding: 0 14px; border-radius: 12px;
+  border: 1px solid var(--sr-line); background: #fff; color: var(--sr-ink); font-weight: 600; font-size: 14px;
+}
+html.sr-app .sr-filter-btn b { background: var(--sr-gold); color: #111; border-radius: 999px; padding: 0 7px; font-size: 12px; }
+html.sr-app .sr-filters { display: none; width: 100%; grid-template-columns: 1fr 1fr; gap: 8px; }
+html.sr-app .sr-filters.open { display: grid; }
+html.sr-app .sr-filters .form-group { width: 100%; }
+html.sr-app .sr-filters select { height: 44px !important; font-size: 14px !important; }
+
+/* Bulk actions only appear once something is ticked, as a bar above the bottom menu. */
+html.sr-app .change-list-actions { display: none !important; }
+html.sr-app body.sr-selecting .change-list-actions {
+  display: block !important; position: fixed; left: 8px; right: 8px; bottom: 8px; z-index: 30; margin: 0 !important;
+  background: var(--sr-ink); border-radius: 16px; padding: 10px 12px !important; box-shadow: 0 8px 24px rgba(0, 0, 0, .25);
+}
+html.sr-app body.sr-selecting .change-list-actions .actions { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; }
+html.sr-app body.sr-selecting .change-list-actions label { flex: 1; margin: 0; }
+html.sr-app body.sr-selecting .change-list-actions select { height: 44px !important; font-size: 14px !important; }
+html.sr-app body.sr-selecting .change-list-actions button { margin: 0 !important; background: var(--sr-gold) !important; color: #111 !important; border: 0 !important; }
+html.sr-app body.sr-selecting .change-list-actions .action-counter { color: #d8cfbd; font-size: 12px; white-space: nowrap; }
+html.sr-app body.sr-selecting .content { padding-bottom: 90px !important; }
+
+/* Result table → stack of tappable cards. Labels come from data-label (app-mode.js). */
+html.sr-app #changelist .card, html.sr-app #changelist .card-body { background: transparent !important; border: 0 !important; box-shadow: none !important; overflow: visible; }
+html.sr-app #result_list { display: block; border: 0; margin: 0; background: transparent; }
+html.sr-app #result_list thead { display: none; }
+html.sr-app #result_list tbody { display: block; }
+html.sr-app #result_list tbody tr {
+  display: block; position: relative; background: var(--sr-card) !important; border: 1px solid var(--sr-line);
+  border-radius: var(--sr-radius); padding: 12px 14px; margin-bottom: 10px; box-shadow: 0 1px 2px rgba(23, 20, 15, .04);
+}
+html.sr-app #result_list tbody tr.selected { border-color: var(--sr-gold); background: var(--sr-gold-soft) !important; }
+html.sr-app #result_list tbody td, html.sr-app #result_list tbody th {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
+  border: 0 !important; padding: 3px 0 !important; font-size: 14px; text-align: right; background: transparent !important;
+}
+html.sr-app #result_list tbody td::before { content: attr(data-label); color: var(--sr-muted); font-size: 12px; font-weight: 600; text-align: left; flex: none; max-width: 45%; }
+html.sr-app #result_list tbody td[data-label=""]::before { display: none; }
+html.sr-app #result_list tbody .sr-title { display: block; text-align: left; font-size: 16px !important; font-weight: 700; padding: 0 40px 6px 0 !important; margin-bottom: 4px; border-bottom: 1px dashed var(--sr-line) !important; }
+html.sr-app #result_list tbody .sr-title::before { display: none; }
+html.sr-app #result_list tbody .sr-title a { color: var(--sr-ink) !important; }
+html.sr-app #result_list tbody td.action-checkbox { position: absolute; top: 12px; right: 12px; padding: 0 !important; }
+html.sr-app #result_list tbody td.action-checkbox::before { display: none; }
+html.sr-app #result_list tbody td.action-checkbox input { width: 22px; height: 22px; accent-color: var(--sr-gold); }
+html.sr-app #result_list .badge, html.sr-app #result_list [class*="status"] { border-radius: 999px; }
+html.sr-app .paginator, html.sr-app .dataTables_info { font-size: 13px; color: var(--sr-muted); }
+html.sr-app #changelist + .row, html.sr-app #changelist .row:last-child { align-items: center; }
+html.sr-app .pagination .page-link { border-radius: 10px !important; margin: 0 2px; border-color: var(--sr-line); color: var(--sr-ink); }
+html.sr-app .pagination .page-item.active .page-link { background: var(--sr-ink); border-color: var(--sr-ink); color: var(--sr-gold); }
+
+/* ---------- Dashboard ---------- */
+html.sr-app .sr-admin-welcome { display: none !important; }
+html.sr-app .sr-admin-metrics { display: grid !important; grid-template-columns: 1fr 1fr; gap: 10px !important; margin: 0 0 12px !important; }
+html.sr-app .sr-admin-metric { padding: 12px 14px !important; border-radius: var(--sr-radius) !important; min-height: 0 !important; margin: 0 !important; }
+html.sr-app .sr-admin-metric strong, html.sr-app .sr-admin-metric .h2, html.sr-app .sr-admin-metric h3 { font-size: 26px !important; line-height: 1.1; margin: 4px 0 !important; }
+html.sr-app .sr-admin-metric span, html.sr-app .sr-admin-metric small, html.sr-app .sr-admin-metric p { font-size: 12px !important; }
+html.sr-app .sr-admin-dashboard-grid { display: block !important; }
+html.sr-app .sr-admin-orders td, html.sr-app .sr-admin-orders th { padding: 10px 12px !important; font-size: 14px; }
+
+/* ---------- Rates ---------- */
+html.sr-app .breadcrumbs, html.sr-app .breadcrumb { display: none !important; }
+html.sr-app .rate-selector { padding: 0 !important; background: transparent !important; border: 0 !important; box-shadow: none !important; }
+html.sr-app .rate-selector__heading { margin: 6px 2px 10px !important; padding: 0 !important; }
+html.sr-app .rate-selector__heading h2, html.sr-app .rate-selector__heading h3 { font-size: 13px !important; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--sr-muted); margin: 0 !important; }
+html.sr-app .rate-selector__heading p { display: none; }
+html.sr-app .rate-selector__grid { display: grid !important; grid-template-columns: 1fr 1fr !important; gap: 10px !important; }
+html.sr-app .rate-selector__card {
+  display: flex !important; flex-direction: column; justify-content: center; gap: 4px;
+  padding: 14px !important; min-height: 92px !important; margin: 0 !important;
+  background: var(--sr-card) !important; border: 1px solid var(--sr-line) !important; border-radius: var(--sr-radius) !important;
+  box-shadow: 0 1px 2px rgba(23, 20, 15, .04) !important; border-left: 4px solid var(--sr-gold) !important;
+}
+html.sr-app .rate-selector__card strong, html.sr-app .rate-selector__card h3 { font-size: 16px !important; color: var(--sr-ink) !important; margin: 0 !important; }
+html.sr-app .rate-selector__card span, html.sr-app .rate-selector__card p { font-size: 12px !important; color: var(--sr-muted) !important; margin: 0 !important; line-height: 1.35; }
+html.sr-app .rate-selector__settings { margin-top: 16px !important; padding-top: 0 !important; border: 0 !important; }
+html.sr-app .rate-selector__back {
+  display: inline-flex !important; align-items: center; gap: 6px; margin: 0 0 10px !important; padding: 8px 14px !important;
+  border-radius: 999px; background: #fff; border: 1px solid var(--sr-line); font-size: 13px !important; color: var(--sr-gold-ink) !important;
+}
+
+/* ---------- Density pass ---------- */
+html.sr-app .content-wrapper, html.sr-app .content-wrapper > .content > .container-fluid,
+html.sr-app .container-fluid { padding-left: 0 !important; padding-right: 0 !important; }
+html.sr-app .content-wrapper > .content { padding: 10px 10px 16px !important; }
+html.sr-app .card-header .card-title { font-size: 14px !important; font-weight: 600 !important; color: var(--sr-muted) !important; }
+
+/* List cards: two columns of label-over-value so a record fits in a glance. */
+html.sr-app #result_list tbody tr { display: grid; grid-template-columns: 1fr 1fr; column-gap: 12px; row-gap: 6px; padding: 12px 14px; }
+html.sr-app #result_list tbody td, html.sr-app #result_list tbody th { display: block; text-align: left; padding: 0 !important; min-width: 0; overflow-wrap: anywhere; }
+html.sr-app #result_list tbody td::before { display: block; max-width: none; font-size: 11px; letter-spacing: .03em; text-transform: uppercase; margin-bottom: 1px; }
+html.sr-app #result_list tbody .sr-title { grid-column: 1 / -1; padding: 0 40px 8px 0 !important; }
+html.sr-app #result_list tbody td.action-checkbox { position: absolute; }
+
+/* Lines with two fields (e.g. rate sign + amount) sit side by side: label over field, two columns. */
+html.sr-app .form-group > .row:has(> .fieldBox) {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto;
+  grid-auto-flow: column; column-gap: 10px;
+}
+html.sr-app .form-group > .row:has(> .fieldBox) > label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html.sr-app .form-group > .row:has(> .fieldBox) > .fieldBox { min-width: 0; }
+/* Switch lines (checkbox pairs) stay stacked full width. */
+html.sr-app .form-group > .row:has(.sr-switch) { display: block; }
+html.sr-app .form-group > .row:has(> .fieldBox) > .fieldBox { overflow: hidden; margin: 0 !important; }
+html.sr-app .fieldBox select, html.sr-app .fieldBox input { min-width: 0 !important; }
+/* Never let anything push the page sideways. */
+html.sr-app, html.sr-app body, html.sr-app .wrapper, html.sr-app .content-wrapper { overflow-x: hidden !important; max-width: 100vw; }
+html.sr-app .sr-filters .select2-container { width: 100% !important; min-width: 0 !important; }
+html.sr-app .sr-filters .select2-selection { height: 44px !important; display: flex; align-items: center; }
+html.sr-app .select2-dropdown { border-radius: 12px !important; border-color: var(--sr-line) !important; overflow: hidden; }
+html.sr-app .select2-results__option--highlighted { background: var(--sr-ink) !important; color: var(--sr-gold) !important; }
+html.sr-app .sr-filters { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+html.sr-app .sr-filters > .form-group { min-width: 0; overflow: hidden; }
+html.sr-app #changelist, html.sr-app #changelist-form, html.sr-app #changelist .col-12,
+html.sr-app #changelist .card-body, html.sr-app #changelist .table-responsive { padding-left: 0 !important; padding-right: 0 !important; margin-left: 0 !important; margin-right: 0 !important; }

@@ -562,7 +562,7 @@ class FrontendSeleniumTests(StaticLiveServerTestCase):
 
         self.assertIn("Live Rates", self.driver.page_source)
         self.assertTrue(self.driver.find_elements(By.CSS_SELECTOR, ".rate-card-icon"))
-        self.assertIn("var refreshSeconds = 3;", self.driver.page_source)
+        self.assertIn("var refreshSeconds = 1;", self.driver.page_source)
         self.assertIn(
             self.driver.find_element(By.CSS_SELECTOR, "[data-refresh-countdown]").text,
             {"1", "2", "3"},

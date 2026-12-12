@@ -602,3 +602,18 @@ class PrivacyPolicyAPIView(APIView):
                 "content": "Shree Rudra Bullion & Jewels is committed to protecting your privacy and handling personal information responsibly. Please contact us for privacy-related questions or requests.",
             }
         )
+
+
+class DeviceTokenView(APIView):
+    """Remember which phone gets push notifications. Signed-out calls detach the phone from its user."""
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        from .models import DeviceToken
+        token = str(request.data.get("token", "")).strip()
+        if not token or len(token) > 512:
+            return Response({"detail": "A device token is required."}, status=status.HTTP_400_BAD_REQUEST)
+        platform = str(request.data.get("platform", "android"))[:10] or "android"
+        user = request.user if request.user.is_authenticated else None
+        DeviceToken.objects.update_or_create(token=token, defaults={"user": user, "platform": platform, "app": DeviceToken.APP_CUSTOMER})
+        return Response({"message": "Device registered."})

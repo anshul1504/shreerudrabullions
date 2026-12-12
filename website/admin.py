@@ -1,5 +1,5 @@
 from django import forms
-from django.contrib import admin
+from django.contrib import admin, messages
 from django.contrib.auth.models import User
 from django.template.response import TemplateResponse
 from django.urls import reverse
@@ -20,14 +20,28 @@ from .models import (
     HomeSlider,
 )
 from .booking_api import format_grams
-from .push_notifications import send_account_approved_notification, send_push_notification
+from .push_notifications import customer_tokens, send_account_approved_notification, send_push_notification
 
 # ============================================================
 # WEBSITE SETTINGS (SINGLE INSTANCE)
 # ============================================================
 
+
+class SingletonAdminMixin:
+    """Settings that exist once: open the settings form directly instead of a one-row list."""
+
+    def changelist_view(self, request, extra_context=None):
+        objects = list(self.get_queryset(request).values_list("pk", flat=True)[:2])
+        if len(objects) == 1 and "_popup" not in request.GET:
+            from django.shortcuts import redirect
+            from django.urls import reverse
+            opts = self.model._meta
+            return redirect(reverse(f"admin:{opts.app_label}_{opts.model_name}_change", args=[objects[0]]))
+        return super().changelist_view(request, extra_context)
+
+
 @admin.register(WebsiteSettings)
-class WebsiteSettingsAdmin(admin.ModelAdmin):
+class WebsiteSettingsAdmin(SingletonAdminMixin, admin.ModelAdmin):
     fieldsets = (
         ("Basic", {"fields": ("site_name", "tagline", "logo", "footer_logo")}),
         ("Contact", {"fields": (
@@ -49,7 +63,7 @@ class WebsiteSettingsAdmin(admin.ModelAdmin):
 
 
 @admin.register(LiveRateSettings)
-class LiveRateSettingsAdmin(admin.ModelAdmin):
+class LiveRateSettingsAdmin(SingletonAdminMixin, admin.ModelAdmin):
     change_form_template = "admin/website/liveratesettings/change_form.html"
     RATE_GROUPS = {
         "gold": (
@@ -229,7 +243,7 @@ class LiveRateSettingsAdmin(admin.ModelAdmin):
 
 
 @admin.register(OurRatesSettings)
-class OurRatesSettingsAdmin(admin.ModelAdmin):
+class OurRatesSettingsAdmin(SingletonAdminMixin, admin.ModelAdmin):
     fieldsets = (
         ("Gold Our Rates Formula", {"fields": (
             "gold_buy_formula_operator",
@@ -550,7 +564,7 @@ class ProductAdmin(admin.ModelAdmin):
 # ============================================================
 
 @admin.register(BookingSettings)
-class BookingSettingsAdmin(admin.ModelAdmin):
+class BookingSettingsAdmin(SingletonAdminMixin, admin.ModelAdmin):
     list_display = ("__str__", "is_enabled", "allow_buy", "allow_sell")
     fieldsets = (
         ("Bookings", {"description": "Control all bookings or Buy and Sell separately. Closed status appears automatically in the app marquee. Set closed_message to your own message.", "fields": ("is_enabled", "allow_buy", "allow_sell", "rate_lock_seconds", "closed_message")}),
@@ -566,8 +580,8 @@ class BookingSettingsAdmin(admin.ModelAdmin):
 
 
 def _notify_booking(booking):
-    signup = AppSignupRequest.objects.filter(mobile=booking.user.username).first()
-    if not signup or not signup.fcm_token:
+    tokens = customer_tokens(booking.user)
+    if not tokens:
         return
     action = "Buy" if booking.side == RateBooking.SIDE_BUY else "Sell"
     if booking.status == RateBooking.STATUS_CONFIRMED:
@@ -578,7 +592,8 @@ def _notify_booking(booking):
         body = f"Your {action} booking for {booking.rate_label} could not be confirmed."
         if booking.admin_note:
             body += f" {booking.admin_note}"
-    send_push_notification(signup.fcm_token, title, body, {"type": "booking_status", "booking_id": booking.id})
+    for token in tokens:
+        send_push_notification(token, title, body, {"type": "booking_status", "booking_id": booking.id})
 
 
 @admin.register(RateBooking)
@@ -646,7 +661,7 @@ from .models import Coupon, CustomerAddress, Order, OrderItem, ShopSettings  # n
 
 
 @admin.register(ShopSettings)
-class ShopSettingsAdmin(admin.ModelAdmin):
+class ShopSettingsAdmin(SingletonAdminMixin, admin.ModelAdmin):
     fieldsets = (
         ("Shop", {"fields": ("is_enabled", "closed_message", "order_note")}),
         ("Delivery", {"fields": ("delivery_enabled", "pickup_enabled", "shipping_fee", "free_shipping_above")}),
@@ -685,28 +700,22 @@ ORDER_STATUS_MESSAGES = {
 }
 
 
-def _customer_token(user):
-    signup = AppSignupRequest.objects.filter(mobile=user.username).first()
-    return signup.fcm_token if signup and signup.fcm_token else ""
-
-
 def notify_order_status(order):
-    token = _customer_token(order.user)
     message = ORDER_STATUS_MESSAGES.get(order.status)
-    if not token or not message:
+    if not message:
         return
     body = message.format(number=order.number)
     if order.status == Order.STATUS_SHIPPED and order.tracking_info:
         body += f" {order.tracking_info}"
     if order.admin_note:
         body += f" {order.admin_note}"
-    send_push_notification(token, f"Order {order.get_status_display()}", body,
-                           {"type": "order_status", "order_id": order.id})
+    for token in customer_tokens(order.user):
+        send_push_notification(token, f"Order {order.get_status_display()}", body,
+                               {"type": "order_status", "order_id": order.id})
 
 
 def notify_order_placed(order):
-    token = _customer_token(order.user)
-    if token:
+    for token in customer_tokens(order.user):
         send_push_notification(token, "Order placed", f"We received your order {order.number}. We will confirm it shortly.",
                                {"type": "order_status", "order_id": order.id})
 
@@ -804,7 +813,7 @@ from .models import RateAlertSettings, RateAlertState, RateAlertEvent
 
 
 @admin.register(RateAlertSettings)
-class RateAlertSettingsAdmin(admin.ModelAdmin):
+class RateAlertSettingsAdmin(SingletonAdminMixin, admin.ModelAdmin):
     list_display = ("__str__", "threshold", "is_enabled", "gold_enabled", "silver_enabled")
 
     def get_form(self, request, obj=None, **kwargs):
@@ -840,3 +849,33 @@ class RateAlertEventAdmin(admin.ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return False
+
+
+from .models import DeviceToken
+from .push_notifications import notify_admins
+
+
+@admin.register(DeviceToken)
+class DeviceTokenAdmin(admin.ModelAdmin):
+    list_display = ("app", "user", "platform", "updated_at")
+    list_filter = ("app", "platform")
+    search_fields = ("user__username", "user__first_name")
+    list_per_page = 50
+    readonly_fields = ("token", "user", "app", "platform", "created_at", "updated_at")
+    actions = ("send_test",)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    @admin.action(description="Send a test notification to selected devices")
+    def send_test(self, request, queryset):
+        sent = 0
+        for device in queryset:
+            channel = "admin_alerts" if device.app == DeviceToken.APP_ADMIN else "customer_updates"
+            sent += bool(send_push_notification(device.token, "Test notification",
+                "Notifications from Shree Rudra Bullion are working.", {"type": "test"}, channel=channel))
+        self.message_user(request, f"Sent {sent} of {queryset.count()} test notifications.",
+                          messages.SUCCESS if sent else messages.WARNING)

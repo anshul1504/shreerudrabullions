@@ -119,11 +119,13 @@ object Auth {
     fun signedIn(response: LoginResponse) {
         SessionStore.setSession(response)
         sync()
+        com.shreerudra.bullion.data.DeviceRegistration.sync()
     }
 
     fun logout() {
         SessionStore.clear()
         sync()
+        com.shreerudra.bullion.data.DeviceRegistration.sync()
     }
 }
 

@@ -149,7 +149,7 @@
 <script>
 (function () {
     var dataUrl = "{% url 'website:bullion_rates_data' %}";
-    var refreshSeconds = 3;
+    var refreshSeconds = 1;
     var secondsLeft = refreshSeconds;
     var countdownEl = document.querySelector("[data-refresh-countdown]");
     var previousRates = {};
@@ -244,6 +244,13 @@
                 }
             });
     }
+
+    // Catch up immediately when the visitor comes back to the tab.
+    document.addEventListener("visibilitychange", function () {
+        if (!document.hidden) {
+            refreshRates();
+        }
+    });
 
     window.setInterval(function () {
         secondsLeft -= 1;

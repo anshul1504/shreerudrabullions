@@ -12,6 +12,9 @@ interface ShopApiService {
     @GET("home/")
     suspend fun home(@Header("Authorization") auth: String?): HomeInfo
 
+    @POST("devices/")
+    suspend fun registerDevice(@Header("Authorization") auth: String?, @Body request: DeviceRequest): MessageResponse
+
     @GET("about/")
     suspend fun about(@Header("Authorization") auth: String?): AboutInfo
 
@@ -266,3 +269,6 @@ data class SignupResult(
     val refresh: String? = null,
     val user: AppUser? = null,
 )
+
+
+data class DeviceRequest(val token: String, val platform: String = "android")

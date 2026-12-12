@@ -71,12 +71,7 @@ object SessionStore {
         userName = ""
         mobile = ""
         pendingSignupMobile = ""
-        fcmToken = ""
-        appContext
-            ?.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            ?.edit()
-            ?.clear()
-            ?.apply()
+        save()
     }
 
     private fun save() {

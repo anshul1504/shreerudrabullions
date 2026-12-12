@@ -1,17 +1,20 @@
 """Notifications for customer events not covered by existing admin status actions."""
+from decimal import Decimal
 from functools import partial
 from django.db import transaction
 from django.db.models.signals import pre_save, post_save
 from django.dispatch import receiver
-from .models import AppSignupRequest, AppProfileUpdateRequest, Order, RateBooking
-from .push_notifications import send_push_notification
+from .models import AppSignupRequest, AppProfileUpdateRequest, ContactEnquiry, Order, RateBooking
+from .booking_api import format_grams
+from .push_notifications import customer_tokens, notify_admins, send_push_notification
 
 
 def notify_customer(user_id, title, body, data):
     from django.contrib.auth import get_user_model
-    mobile = get_user_model().objects.filter(pk=user_id).values_list('username', flat=True).first()
-    token = AppSignupRequest.objects.filter(mobile=mobile).values_list('fcm_token', flat=True).first()
-    if token:
+    user = get_user_model().objects.filter(pk=user_id).first()
+    if user is None:
+        return
+    for token in customer_tokens(user):
         send_push_notification(token, title, body, data)
 
 
@@ -72,3 +75,39 @@ def profile_event(sender, instance, created, raw=False, **kwargs):
     if not raw and old and old['status'] != instance.status and instance.status in ('approved', 'rejected'):
         after_commit(instance, 'Profile update',
                      f'Your profile update request was {instance.get_status_display().lower()}.', 'profile_status')
+
+
+# ---- Admin app alerts: new work for the desk -------------------------------------------
+
+def _admin_alert(title, body, **data):
+    transaction.on_commit(partial(notify_admins, title, body, {"type": "admin_alert", **data}), robust=True)
+
+
+@receiver(post_save, sender=RateBooking, dispatch_uid="admin_new_booking")
+def admin_new_booking(sender, instance, created, raw=False, **kwargs):
+    if created and not raw:
+        side = "Buy" if instance.side == RateBooking.SIDE_BUY else "Sell"
+        name = instance.user.get_full_name() or instance.user.get_username()
+        _admin_alert("New rate booking", f"{name}: {side} {format_grams(Decimal(str(instance.quantity_grams)))} g {instance.rate_label} @ ₹{instance.rate:,.0f}",
+                     path=f"/admin/website/ratebooking/{instance.pk}/change/")
+
+
+@receiver(post_save, sender=Order, dispatch_uid="admin_new_order")
+def admin_new_order(sender, instance, created, raw=False, **kwargs):
+    if created and not raw:
+        _admin_alert("New order", f"{instance.number} · {instance.name} · ₹{instance.total:,.0f} ({instance.get_payment_method_display()})",
+                     path=f"/admin/website/order/{instance.pk}/change/")
+
+
+@receiver(post_save, sender=AppSignupRequest, dispatch_uid="admin_new_signup")
+def admin_new_signup(sender, instance, created, raw=False, **kwargs):
+    if created and not raw and instance.status == AppSignupRequest.STATUS_PENDING:
+        _admin_alert("New account request", f"{instance.name} ({instance.mobile}) is waiting for approval.",
+                     path=f"/admin/website/appsignuprequest/{instance.pk}/change/")
+
+
+@receiver(post_save, sender=ContactEnquiry, dispatch_uid="admin_new_enquiry")
+def admin_new_enquiry(sender, instance, created, raw=False, **kwargs):
+    if created and not raw:
+        _admin_alert("New enquiry", f"{instance.name}: {(instance.subject or instance.message)[:90]}",
+                     path=f"/admin/website/contactenquiry/{instance.pk}/change/")

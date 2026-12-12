@@ -14,6 +14,7 @@ Including another URLconf
     1. Import the include() function: from django.urls import include, path
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
+from website import admin_app
 from django.contrib import admin
 from django.urls import path, include, re_path
 from django.conf import settings
@@ -22,6 +23,7 @@ from django.contrib.staticfiles.urls import staticfiles_urlpatterns
 from django.views.static import serve
 
 urlpatterns = [
+    path('admin-app/device/', admin_app.register_admin_device, name='admin_app_device'),
     path('admin/', admin.site.urls),
     path('api/v1/', include('website.api_urls')),
     re_path(r"^media/(?P<path>.*)$", serve, {"document_root": settings.MEDIA_ROOT}),

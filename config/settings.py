@@ -208,7 +208,7 @@ JAZZMIN_SETTINGS = {
         "website.Order", "website.RateBooking", "website.Coupon", "website.CustomerAddress",
         # Live rates
         "website.LiveRateSettings", "website.BookingSettings", "website.RateAlertSettings",
-        "website.RateAlertEvent", "website.OurRatesSettings",
+        "website.RateAlertEvent", "website.OurRatesSettings", "website.DeviceToken",
         # Catalogue
         "website.Product", "website.ProductCategory", "website.ProductSubCategory", "website.ShopSettings",
         # Customers
@@ -224,7 +224,7 @@ JAZZMIN_SETTINGS = {
         "website.product": "fas fa-gem", "website.productcategory": "fas fa-th-large",
         "website.productsubcategory": "fas fa-layer-group", "website.coupon": "fas fa-tags",
         "website.customeraddress": "fas fa-map-marker-alt", "website.liveratesettings": "fas fa-chart-line",
-        "website.ratealertsettings": "fas fa-bell", "website.ratealertevent": "fas fa-history",
+        "website.ratealertsettings": "fas fa-bell", "website.devicetoken": "fas fa-mobile-alt", "website.ratealertevent": "fas fa-history",
         "website.ourratessettings": "fas fa-coins", "website.bookingsettings": "fas fa-lock",
         "website.shopsettings": "fas fa-store", "website.websitesettings": "fas fa-sliders-h",
         "website.homeslider": "fas fa-images", "website.contactenquiry": "fas fa-inbox",
@@ -261,7 +261,7 @@ BULLION_RATES_CURRENCY = "INR"
 BULLION_RATES_UNIT = "g"
 BULLION_GOLDAPI_KEY = os.getenv("BULLION_GOLDAPI_KEY", "")
 # Seconds one worker reuses fetched market rates (0 = fetch every request).
-BULLION_RATES_CACHE_SECONDS = 0 if "test" in sys.argv else int(os.getenv("BULLION_RATES_CACHE_SECONDS", "3"))
+BULLION_RATES_CACHE_SECONDS = 0 if "test" in sys.argv else int(os.getenv("BULLION_RATES_CACHE_SECONDS", "1"))
 BULLION_GOLD_DISPLAY_MULTIPLIER = 1
 BULLION_SILVER_DISPLAY_MULTIPLIER = 1
 BULLION_SPREAD_PCT = 0.5

@@ -50,7 +50,7 @@ object AppNotifier {
             manager.createNotificationChannel(channel)
             manager.createNotificationChannel(NotificationChannel(CUSTOMER_CHANNEL_ID, "Orders, bookings and account updates", NotificationManager.IMPORTANCE_HIGH))
             manager.createNotificationChannel(NotificationChannel(RATE_CHANNEL_ID, "Gold & silver rate alerts", NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "Main Gold/Silver sell-rate movements of ₹300 or more (admin configurable)."
+                description = "Gold/Silver sell-rate moves of ₹50 or more (set by the desk)."
             })
         }
     }

@@ -59,8 +59,8 @@ android {
         applicationId = "com.shreerudra.bullion"
         minSdk = 24
         targetSdk = 36
-        versionCode = 11
-        versionName = "1.1.4"
+        versionCode = 12
+        versionName = "1.1.5"
     }
 
     buildTypes {
@@ -84,6 +84,10 @@ android {
         }
     }
 }
+
+// Keep Hindi inside the main download. With language splits, Play only installs the
+// languages of the phone's system locale, so the in-app Hindi switch had nothing to load.
+android.bundle.language.enableSplit = false
 
 dependencies {
     implementation("com.razorpay:checkout:1.6.40")

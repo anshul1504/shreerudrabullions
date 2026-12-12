@@ -1001,7 +1001,7 @@ class RateAlertSettings(models.Model):
     is_enabled = models.BooleanField(default=True)
     gold_enabled = models.BooleanField(default=True, help_text="Track the GOLD RTGS sell rate per 10 grams.")
     silver_enabled = models.BooleanField(default=True, help_text="Track the SILVER RTGS sell rate per kilogram.")
-    threshold = models.DecimalField(max_digits=10, decimal_places=2, default=300,
+    threshold = models.DecimalField(max_digits=10, decimal_places=2, default=50,
         validators=[MinValueValidator(1)],
         help_text="Notify when the rate moves this many rupees from the previous alert. First observation only sets a baseline.")
 
@@ -1046,3 +1046,26 @@ class RateAlertEvent(models.Model):
 
     def __str__(self):
         return f"{self.label}: {self.change:+} ({self.status})"
+
+
+class DeviceToken(models.Model):
+    """A phone that can receive push notifications (customer app or the admin app)."""
+    APP_CUSTOMER = "customer"
+    APP_ADMIN = "admin"
+    APP_CHOICES = [(APP_CUSTOMER, "Customer app"), (APP_ADMIN, "Admin app")]
+
+    token = models.CharField(max_length=512, unique=True)
+    user = models.ForeignKey("auth.User", on_delete=models.CASCADE, null=True, blank=True, related_name="device_tokens")
+    app = models.CharField(max_length=10, choices=APP_CHOICES, default=APP_CUSTOMER)
+    platform = models.CharField(max_length=10, default="android")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Notification device"
+        verbose_name_plural = "Notification devices"
+        ordering = ["-updated_at"]
+
+    def __str__(self):
+        owner = self.user.get_username() if self.user_id else "guest"
+        return f"{self.get_app_display()} · {owner} · {self.platform}"

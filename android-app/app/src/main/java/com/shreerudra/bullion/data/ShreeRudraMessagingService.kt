@@ -8,6 +8,7 @@ class ShreeRudraMessagingService : FirebaseMessagingService() {
     override fun onNewToken(token: String) {
         SessionStore.init(applicationContext)
         SessionStore.updateFcmToken(token)
+        DeviceRegistration.sync()
         RateAlertSubscription.sync(applicationContext)
     }
 

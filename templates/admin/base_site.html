@@ -1,0 +1,19 @@
+{% extends 'admin/base.html' %}
+{% load static %}
+{% block extrahead %}
+{{ block.super }}
+{# Inside the SRB Admin Android app the app draws its own top bar and bottom menu. #}
+<script>if (navigator.userAgent.indexOf("ShreeRudraAdminApp") !== -1) document.documentElement.classList.add("sr-app");</script>
+<style>
+html.sr-app .main-header, html.sr-app .main-footer, html.sr-app .content-header,
+html.sr-app .content-wrapper > .content.border-bottom.mb-2:first-child { display: none !important; }
+html.sr-app body.layout-navbar-fixed .wrapper .content-wrapper,
+html.sr-app .content-wrapper { margin-top: 0 !important; padding-top: 0 !important; }
+html.sr-app body.layout-navbar-fixed .wrapper .main-sidebar { top: 0 !important; }
+/* AdminLTE stretches the page to the sidebar's height, which leaves a long empty scroll. */
+html.sr-app .content-wrapper, html.sr-app .wrapper { min-height: 0 !important; height: auto !important; }
+</style>
+{# The version query busts nginx's 30-day static cache whenever the app skin changes. #}
+<link rel="stylesheet" href="{% static 'website/admin/app-mode.css' %}?v=20261212h">
+<script src="{% static 'website/admin/app-mode.js' %}?v=20261212h" defer></script>
+{% endblock %}

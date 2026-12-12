@@ -17,6 +17,12 @@ def rates(gold="126000", silver="153000", buy="125900"):
 
 
 class RateAlertTests(TestCase):
+    def setUp(self):
+        # These checks use a Rs 300 step; the shipped default (Rs 50) is tested in test_devices.
+        config = RateAlertSettings.load()
+        config.threshold = Decimal("300")
+        config.save()
+
     def test_admin_threshold_change_applies_without_resetting_previous_alert(self):
         config = RateAlertSettings.load()
         config.threshold = Decimal("500")
