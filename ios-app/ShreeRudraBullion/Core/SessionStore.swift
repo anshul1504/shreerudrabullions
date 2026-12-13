@@ -60,6 +60,7 @@ final class SessionStore {
         pendingSignupMobile = ""
         signedOutMessage = ""
         save()
+        PushRegistration.syncDevice()
     }
 
     func updateAccessToken(_ token: String) {
@@ -98,6 +99,8 @@ final class SessionStore {
         pendingSignupMobile = ""
         // The FCM token belongs to the device, not the user, so it is kept for the next signup.
         save()
+        // Stop this phone getting the previous account's order and booking pushes.
+        PushRegistration.syncDevice()
     }
 
     private func save() {

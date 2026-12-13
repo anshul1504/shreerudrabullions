@@ -889,8 +889,8 @@ class AppUpdateSettingsAdmin(SingletonAdminMixin, admin.ModelAdmin):
     fieldsets = (
         ("Mandatory update", {
             "description": "Customers on an older Android app see this message and cannot use the app until they update. "
-                           "Raise the minimum only after the new version is live on the Play Store.",
-            "fields": ("min_android_version_code", "message", "play_store_url"),
+                           "Raise a minimum only after that version is live on the Play Store / App Store.",
+            "fields": ("min_android_version_code", "play_store_url", "min_ios_build", "app_store_url", "message"),
         }),
     )
 

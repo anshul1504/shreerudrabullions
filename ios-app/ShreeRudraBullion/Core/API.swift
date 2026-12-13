@@ -20,6 +20,10 @@ enum API {
         try await client.send("auth/signup-status/", query: [URLQueryItem(name: "mobile", value: mobile)], authorized: false)
     }
 
+    static func registerDevice(_ token: String) async throws -> MessageResponse {
+        try await client.send("devices/", method: "POST", body: DeviceRequest(token: token, platform: "ios"))
+    }
+
     static func deleteAccount(_ request: DeleteAccountRequest) async throws -> MessageResponse {
         try await client.send("profile/delete-account/", method: "POST", body: request)
     }

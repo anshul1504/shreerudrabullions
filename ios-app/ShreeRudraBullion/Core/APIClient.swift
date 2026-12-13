@@ -102,6 +102,8 @@ final class APIClient {
         var request = URLRequest(url: url)
         request.httpMethod = method
         request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue("ios", forHTTPHeaderField: "X-App-Platform")
+        request.setValue(UpdateGate.buildNumber, forHTTPHeaderField: "X-App-Version-Code")
         if let body {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.httpBody = try encoder.encode(body)
@@ -113,6 +115,9 @@ final class APIClient {
         do {
             let (data, response) = try await session.data(for: request)
             guard let http = response as? HTTPURLResponse else { throw APIError.invalidResponse }
+            if http.statusCode == 426 {
+                UpdateGate.shared.handleUpgradeRequired(data)
+            }
             return (data, http.statusCode)
         } catch let error as URLError {
             throw APIError.network(error)

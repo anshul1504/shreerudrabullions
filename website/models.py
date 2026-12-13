@@ -1049,8 +1049,8 @@ class RateAlertEvent(models.Model):
 
 
 DEFAULT_UPDATE_MESSAGE = (
-    "नया अपडेट उपलब्ध है। ऐप चलाने के लिए Play Store से अपडेट करें।\n"
-    "A new version is available. Please update the app from the Play Store to continue."
+    "नया अपडेट उपलब्ध है। ऐप चलाने के लिए कृपया ऐप अपडेट करें।\n"
+    "A new version is available. Please update the app to continue."
 )
 
 
@@ -1062,8 +1062,16 @@ class AppUpdateSettings(models.Model):
                   "Version codes: 1.1.4 = 11, 1.1.5 = 12, 1.1.6 = 13. "
                   "Only raise it after that version is live on the Play Store.",
     )
+    min_ios_build = models.PositiveIntegerField(
+        default=0,
+        verbose_name="Minimum iPhone build number",
+        help_text="iPhone apps with a lower build number must update first. 0 turns this off. "
+                  "Only raise it after that build is live on the App Store.",
+    )
     message = models.TextField(default=DEFAULT_UPDATE_MESSAGE, help_text="Shown to customers on an outdated app.")
     play_store_url = models.URLField(default="https://play.google.com/store/apps/details?id=com.shreerudra.bullion")
+    app_store_url = models.URLField(blank=True, verbose_name="App Store URL",
+                                    help_text="The iPhone app's App Store link, e.g. https://apps.apple.com/app/id1234567890")
 
     class Meta:
         verbose_name = "App update settings"

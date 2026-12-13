@@ -22,7 +22,9 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         Task {
             _ = await AppNotifier.requestAuthorization()
             application.registerForRemoteNotifications()
+            PushRegistration.syncRateAlerts()
         }
+        PushRegistration.syncDevice()
         return true
     }
 
@@ -50,6 +52,8 @@ extension AppDelegate: MessagingDelegate {
         guard let fcmToken, !fcmToken.isEmpty else { return }
         Task { @MainActor in
             SessionStore.shared.updateFcmToken(fcmToken)
+            PushRegistration.syncDevice()
+            PushRegistration.syncRateAlerts()
         }
     }
 }
@@ -57,5 +61,14 @@ extension AppDelegate: MessagingDelegate {
 extension AppDelegate: UNUserNotificationCenterDelegate {
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
         [.banner, .list, .sound]
+    }
+
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        let info = response.notification.request.content.userInfo
+        let type = info["type"] as? String
+        let orderId = (info["order_id"] as? String).flatMap(Int.init) ?? (info["order_id"] as? Int)
+        await MainActor.run {
+            NotificationRouter.open(type: type, orderId: orderId)
+        }
     }
 }

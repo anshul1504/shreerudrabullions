@@ -34,6 +34,9 @@ struct RootView: View {
             if showSplash {
                 SplashView().transition(.opacity).zIndex(1)
             }
+            if let required = UpdateGate.shared.required {
+                UpdateRequiredView(required: required).zIndex(2)
+            }
         }
         .preferredColorScheme(showSplash ? .dark : preferences.colorScheme)
         .animation(.easeInOut(duration: 0.3), value: showSplash)
