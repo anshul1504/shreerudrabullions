@@ -9,6 +9,8 @@ from urllib.request import Request, urlopen
 from django.conf import settings
 from django.core.exceptions import ValidationError
 
+from .spam_guard import form_token, spam_reason
+
 from .models import (
     ProductCategory,
     WebsiteSettings,
@@ -96,14 +98,16 @@ def contact(request):
     ).first()
 
     if request.method == "POST":
-        ContactEnquiry.objects.create(
-            name=request.POST.get("name"),
-            email=request.POST.get("email"),
-            phone=request.POST.get("phone"),
-            enquiry_type=request.POST.get("enquiry_type", "jewellery"),
-            subject=request.POST.get("subject"),
-            message=request.POST.get("message"),
-        )
+        if not spam_reason(request):
+            ContactEnquiry.objects.create(
+                name=request.POST.get("name", "").strip(),
+                email=request.POST.get("email", "").strip(),
+                phone=request.POST.get("phone", "").strip(),
+                enquiry_type=request.POST.get("enquiry_type", "jewellery"),
+                subject=request.POST.get("subject", "").strip(),
+                message=request.POST.get("message", "").strip(),
+            )
+        # Spam gets the same redirect, so bots can't tell they were dropped.
         params = urlencode({"submitted": "1"})
         return redirect(f"{request.path}?{params}")
 
@@ -112,6 +116,7 @@ def contact(request):
     return render(request, "website/contact.html", {
         "header": header,
         "stores": stores,
+        "form_token": form_token(),
     })
 
 # =========================
@@ -588,14 +593,16 @@ def get_our_rate_rows(live_rows, settings_obj=None):
 
 def bullion_rates(request):
     if request.method == "POST":
-        ContactEnquiry.objects.create(
-            name=request.POST.get("name"),
-            email=request.POST.get("email"),
-            phone=request.POST.get("phone"),
-            enquiry_type=request.POST.get("enquiry_type", "gold_bullion"),
-            subject=request.POST.get("subject") or "Bullion Rate Enquiry",
-            message=request.POST.get("message"),
-        )
+        # This page has no enquiry form any more; only bots post here.
+        if not spam_reason(request):
+            ContactEnquiry.objects.create(
+                name=request.POST.get("name", "").strip(),
+                email=request.POST.get("email", "").strip(),
+                phone=request.POST.get("phone", "").strip(),
+                enquiry_type=request.POST.get("enquiry_type", "gold_bullion"),
+                subject=request.POST.get("subject") or "Bullion Rate Enquiry",
+                message=request.POST.get("message", "").strip(),
+            )
         params = urlencode({"submitted": "1"})
         return redirect(f"{request.path}?{params}")
 

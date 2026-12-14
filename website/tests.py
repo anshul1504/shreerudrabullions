@@ -1,4 +1,5 @@
 import time
+from django.core import signing
 from django.test import TestCase, override_settings
 from django.contrib.staticfiles.testing import StaticLiveServerTestCase
 from django.contrib.auth.models import User
@@ -340,6 +341,7 @@ class WebsiteSmokeTests(TestCase):
                 "enquiry_type": "jewellery",
                 "subject": "Need details",
                 "message": "Please call me",
+                "form_token": signing.dumps(int(time.time()) - 10, salt="website.enquiry-form"),
             },
         )
         self.assertEqual(response.status_code, 302)
@@ -590,6 +592,7 @@ class FrontendSeleniumTests(StaticLiveServerTestCase):
         self.assertIn("SHREE RUDRA", brand.text.upper())
         self.assertTrue(brand.is_displayed())
 
+    @patch("website.spam_guard.MIN_FILL_SECONDS", 0)  # Selenium fills the form faster than a person
     def test_contact_positive_submission_reaches_success_state(self):
         from selenium.webdriver.common.by import By
 

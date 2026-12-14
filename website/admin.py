@@ -340,8 +340,21 @@ class TestimonialAdmin(admin.ModelAdmin):
 @admin.register(ContactEnquiry)
 class ContactEnquiryAdmin(admin.ModelAdmin):
     list_display = ("name", "email", "phone", "enquiry_type", "subject", "created_at")
-    search_fields = ("name", "email", "phone")
-    list_filter = ("created_at",)
+    search_fields = ("name", "email", "phone", "subject", "message")
+    list_filter = ("enquiry_type", "created_at")
+    actions = ("delete_spam",)
+
+    @admin.action(description="Delete spam enquiries (links, foreign script, spam words)")
+    def delete_spam(self, request, queryset):
+        # Runs over every enquiry, not only the ticked ones, so one click cleans the whole list.
+        from .spam_guard import text_looks_like_spam
+
+        spam_ids = [
+            e.pk for e in ContactEnquiry.objects.only("pk", "name", "subject", "message")
+            if text_looks_like_spam(e.name, e.subject, e.message)
+        ]
+        deleted, _ = ContactEnquiry.objects.filter(pk__in=spam_ids).delete()
+        self.message_user(request, f"Deleted {deleted} spam enquiries.")
 
 
 @admin.register(AppSignupRequest)
