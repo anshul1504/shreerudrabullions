@@ -1,5 +1,6 @@
 from django.utils import timezone
 from django.db import models
+from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
 
 class WebsiteSettings(models.Model):
@@ -999,8 +1000,8 @@ class OrderItem(models.Model):
 
 class RateAlertSettings(models.Model):
     is_enabled = models.BooleanField(default=True)
-    gold_enabled = models.BooleanField(default=True, help_text="Track the GOLD RTGS sell rate per 10 grams.")
-    silver_enabled = models.BooleanField(default=True, help_text="Track the SILVER RTGS sell rate per kilogram.")
+    gold_enabled = models.BooleanField(default=True, help_text="Track every active Gold rate (RTGS, 999, 99.50).")
+    silver_enabled = models.BooleanField(default=True, help_text="Track every active Silver rate (RTGS, Peti, Tukda, Chorsa, Kacchi).")
     threshold = models.DecimalField(max_digits=10, decimal_places=2, default=50,
         validators=[MinValueValidator(1)],
         help_text="Notify when the rate moves this many rupees from the previous alert. First observation only sets a baseline.")
@@ -1034,6 +1035,7 @@ class RateAlertEvent(models.Model):
     previous_rate = models.DecimalField(max_digits=16, decimal_places=2)
     current_rate = models.DecimalField(max_digits=16, decimal_places=2)
     change = models.DecimalField(max_digits=16, decimal_places=2)
+    details = models.TextField(blank=True, help_text="Every live rate of this metal at the time of the alert, one per line.")
     status = models.CharField(max_length=10, default="pending", choices=[("pending", "Pending"), ("sent", "Sent"), ("skipped", "Skipped")])
     attempts = models.PositiveIntegerField(default=0)
     next_attempt_at = models.DateTimeField(default=timezone.now)
@@ -1106,3 +1108,42 @@ class DeviceToken(models.Model):
     def __str__(self):
         owner = self.user.get_username() if self.user_id else "guest"
         return f"{self.get_app_display()} · {owner} · {self.platform}"
+
+
+class PushBroadcast(models.Model):
+    """A notification the shop writes in admin and sends to customer phones."""
+    AUDIENCE_ALL = "all"
+    AUDIENCE_LOGGED_IN = "logged_in"
+    AUDIENCE_CUSTOMER = "customer"
+    AUDIENCE_CHOICES = [
+        (AUDIENCE_ALL, "Everyone who has the app"),
+        (AUDIENCE_LOGGED_IN, "Only logged-in customers"),
+        (AUDIENCE_CUSTOMER, "One customer"),
+    ]
+
+    title = models.CharField(max_length=80)
+    message = models.TextField(max_length=500)
+    audience = models.CharField(max_length=12, choices=AUDIENCE_CHOICES, default=AUDIENCE_ALL)
+    customer = models.ForeignKey("auth.User", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="push_broadcasts", help_text="Only used when sending to one customer.")
+    open_screen = models.CharField(max_length=10, default="home",
+        choices=[("home", "Home"), ("rates", "Live rates")],
+        help_text="Screen that opens when the customer taps the notification.")
+    devices = models.PositiveIntegerField(default=0, editable=False)
+    delivered = models.PositiveIntegerField(default=0, editable=False)
+    sent_by = models.ForeignKey("auth.User", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="+", editable=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    sent_at = models.DateTimeField(null=True, blank=True, editable=False)
+
+    class Meta:
+        verbose_name = "Custom notification"
+        verbose_name_plural = "Send custom notification"
+        ordering = ["-created_at"]
+
+    def clean(self):
+        if self.audience == self.AUDIENCE_CUSTOMER and not self.customer_id:
+            raise ValidationError({"customer": "Choose the customer to send to."})
+
+    def __str__(self):
+        return self.title

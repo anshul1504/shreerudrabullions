@@ -213,7 +213,7 @@ JAZZMIN_SETTINGS = {
         # Catalogue
         "website.Product", "website.ProductCategory", "website.ProductSubCategory", "website.ShopSettings",
         # Customers
-        "website.AppSignupRequest", "website.AppProfileUpdateRequest", "website.ContactEnquiry",
+        "website.PushBroadcast", "website.AppSignupRequest", "website.AppProfileUpdateRequest", "website.ContactEnquiry",
         # Website & app content
         "website.WebsiteSettings", "website.HomeSlider", "website.AboutPage", "website.PageHeader",
         "website.StoreLocation", "website.CommunitySection", "website.Testimonial",
@@ -225,7 +225,7 @@ JAZZMIN_SETTINGS = {
         "website.product": "fas fa-gem", "website.productcategory": "fas fa-th-large",
         "website.productsubcategory": "fas fa-layer-group", "website.coupon": "fas fa-tags",
         "website.customeraddress": "fas fa-map-marker-alt", "website.liveratesettings": "fas fa-chart-line",
-        "website.ratealertsettings": "fas fa-bell", "website.devicetoken": "fas fa-mobile-alt", "website.appupdatesettings": "fas fa-cloud-download-alt", "website.ratealertevent": "fas fa-history",
+        "website.ratealertsettings": "fas fa-bell", "website.devicetoken": "fas fa-mobile-alt", "website.pushbroadcast": "fas fa-paper-plane", "website.appupdatesettings": "fas fa-cloud-download-alt", "website.ratealertevent": "fas fa-history",
         "website.ourratessettings": "fas fa-coins", "website.bookingsettings": "fas fa-lock",
         "website.shopsettings": "fas fa-store", "website.websitesettings": "fas fa-sliders-h",
         "website.homeslider": "fas fa-images", "website.contactenquiry": "fas fa-inbox",

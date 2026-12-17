@@ -136,3 +136,58 @@ def send_rate_alert_notification(title, body, data):
     except Exception:
         logger.exception("Rate alert delivery failed; worker will retry.")
         return False
+
+
+def send_broadcast(broadcast):
+    """Send a shop-written notification to the chosen customer devices.
+
+    Uses FCM multicast (500 tokens per call) and drops tokens FCM reports as
+    uninstalled. Returns (devices targeted, devices delivered).
+    """
+    from .models import DeviceToken, PushBroadcast
+
+    devices = DeviceToken.objects.filter(app=DeviceToken.APP_CUSTOMER)
+    if broadcast.audience == PushBroadcast.AUDIENCE_LOGGED_IN:
+        devices = devices.filter(user__isnull=False, user__is_active=True)
+    elif broadcast.audience == PushBroadcast.AUDIENCE_CUSTOMER:
+        devices = devices.filter(user=broadcast.customer) if broadcast.customer_id else devices.none()
+    tokens = list(devices.values_list("token", flat=True))
+    if broadcast.audience == PushBroadcast.AUDIENCE_CUSTOMER and broadcast.customer_id:
+        tokens = list(dict.fromkeys(tokens + customer_tokens(broadcast.customer)))
+    if not tokens:
+        return 0, 0
+
+    app = _get_firebase_app()
+    if app is None:
+        logger.warning("Firebase credentials are missing; custom notification was not sent.")
+        return len(tokens), 0
+
+    # The apps already route "rate_alert" taps to Live Rates; anything else opens Home.
+    if broadcast.open_screen == "rates":
+        data = {"type": "rate_alert", "event_id": f"custom-{broadcast.pk}", "screen": "rates"}
+    else:
+        data = {"type": "announcement", "broadcast_id": str(broadcast.pk)}
+    delivered, dead = 0, []
+    for start in range(0, len(tokens), 500):
+        batch = tokens[start:start + 500]
+        message = messaging.MulticastMessage(
+            tokens=batch,
+            notification=messaging.Notification(title=broadcast.title, body=broadcast.message),
+            data=data,
+            android=messaging.AndroidConfig(priority="high", notification=messaging.AndroidNotification(
+                channel_id="customer_updates", sound="default", icon="app_icon")),
+            apns=messaging.APNSConfig(payload=messaging.APNSPayload(aps=messaging.Aps(sound="default"))),
+        )
+        try:
+            result = messaging.send_each_for_multicast(message, app=app)
+        except Exception:
+            logger.exception("Custom notification batch failed.")
+            continue
+        for token, response in zip(batch, result.responses):
+            if response.success:
+                delivered += 1
+            elif isinstance(response.exception, (messaging.UnregisteredError, messaging.SenderIdMismatchError)):
+                dead.append(token)
+    if dead:
+        DeviceToken.objects.filter(token__in=dead).delete()
+    return len(tokens), delivered

@@ -917,3 +917,46 @@ class AppUpdateSettingsAdmin(SingletonAdminMixin, admin.ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return False
+
+
+from django.utils import timezone as _tz  # noqa: E402
+
+from .models import PushBroadcast  # noqa: E402
+from .push_notifications import send_broadcast  # noqa: E402
+
+
+@admin.register(PushBroadcast)
+class PushBroadcastAdmin(admin.ModelAdmin):
+    """Write a title and message, press Save, and it goes to customer phones."""
+    list_display = ("title", "audience", "customer", "delivered", "devices", "sent_by", "sent_at")
+    list_filter = ("audience", "sent_at")
+    search_fields = ("title", "message")
+    autocomplete_fields = ("customer",)
+    fields = ("title", "message", "audience", "customer", "open_screen")
+
+    def get_readonly_fields(self, request, obj=None):
+        # A sent notification is a record of what went out; it can't be edited.
+        if obj and obj.sent_at:
+            return ("title", "message", "audience", "customer", "open_screen", "devices", "delivered", "sent_by", "sent_at")
+        return ()
+
+    def get_fields(self, request, obj=None):
+        if obj and obj.sent_at:
+            return self.get_readonly_fields(request, obj)
+        return self.fields
+
+    def has_change_permission(self, request, obj=None):
+        return obj is None or not obj.sent_at
+
+    def save_model(self, request, obj, form, change):
+        obj.sent_by = request.user
+        super().save_model(request, obj, form, change)
+        devices, delivered = send_broadcast(obj)
+        obj.devices, obj.delivered, obj.sent_at = devices, delivered, _tz.now()
+        obj.save(update_fields=["devices", "delivered", "sent_at"])
+        if delivered:
+            self.message_user(request, f"Notification sent to {delivered} of {devices} phones.", messages.SUCCESS)
+        elif devices:
+            self.message_user(request, f"Could not deliver to any of {devices} phones. Check Firebase settings.", messages.WARNING)
+        else:
+            self.message_user(request, "No phones found for this audience.", messages.WARNING)

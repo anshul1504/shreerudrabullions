@@ -73,9 +73,44 @@ class RateAlertTests(TestCase):
         self.assertEqual(RateAlertEvent.objects.get(rate_key="silver_rtgs").unit, "1 KG")
         self.assertEqual(RateAlertEvent.objects.get(rate_key="silver_rtgs").change, Decimal("-300"))
 
-    def test_other_gold_rows_do_not_generate_alerts(self):
+    def test_other_rows_are_tracked_too(self):
         observe_rates([{"key": "gold_999", "sell": "126000"}])
+        self.assertEqual(observe_rates([{"key": "gold_999", "sell": "126300"}]), 1)
+        event = RateAlertEvent.objects.get()
+        self.assertEqual((event.rate_key, event.label, event.change), ("gold_999", "GOLD 999", Decimal("300")))
+
+    def test_unknown_rows_are_ignored(self):
+        observe_rates([{"key": "platinum", "sell": "126000"}])
         self.assertFalse(RateAlertState.objects.exists())
+
+    @patch("website.rate_alerts.send_rate_alert_notification", return_value=True)
+    def test_one_push_per_metal_lists_every_rate(self, send):
+        def board(shift=0):
+            return [
+                {"key": "gold_rtgs", "label": "GOLD RTGS", "sell": str(126000 + shift)},
+                {"key": "gold_999", "label": "GOLD 999", "sell": str(127000 + shift)},
+                {"key": "gold_9950", "label": "GOLD 99.50", "sell": str(126500 + shift)},
+                {"key": "silver_rtgs", "label": "SILVER RTGS", "sell": "153000"},
+                {"key": "silver_chorsa_99", "label": "SILVER CHORSA 99", "sell": "151000"},
+            ]
+        observe_rates(board())
+        self.assertEqual(observe_rates(board(shift=300)), 1)
+        self.assertEqual(deliver_pending_alerts(), 1)
+        title, body, data = send.call_args.args
+        self.assertEqual(title, "Gold rates up ₹300 / 10 GM")
+        self.assertIn("GOLD RTGS ₹1,26,000 → ₹1,26,300", body)
+        self.assertIn("GOLD 999 ₹1,27,300", body)
+        self.assertIn("GOLD 99.50 ₹1,26,800", body)
+        self.assertNotIn("SILVER", body)
+        # All gold baselines moved together, so no second alert for the same move.
+        self.assertEqual(observe_rates(board(shift=300)), 0)
+
+    def test_silver_rows_alert_when_only_a_peti_rate_moves(self):
+        rows = [{"key": "silver_rtgs", "sell": "153000"}, {"key": "silver_peti_tukda", "sell": "150000"}]
+        observe_rates(rows)
+        rows[1]["sell"] = "149600"
+        self.assertEqual(observe_rates(rows), 1)
+        self.assertEqual(RateAlertEvent.objects.get().rate_key, "silver_peti_tukda")
 
     def test_invalid_blank_and_non_positive_rates_are_ignored(self):
         for bad in ["", "NaN", "Infinity", "-1", "0", "n/a"]:
