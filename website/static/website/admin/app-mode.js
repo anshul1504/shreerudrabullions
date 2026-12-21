@@ -107,7 +107,19 @@
     });
   }
 
+  // The app hides Django's title strip (it draws its own top bar), and that strip holds the
+  // page buttons such as "Add ...". Move them into the page so they stay reachable.
+  function pageActions() {
+    var strip = document.querySelector(".content-wrapper > .content.border-bottom");
+    var actions = strip && strip.querySelector(".page-actions");
+    var content = document.getElementById("content");
+    if (!actions || !content || !actions.querySelector("a, button")) return;
+    actions.classList.add("sr-page-actions");
+    content.insertBefore(actions, content.firstChild);
+  }
+
   function run() {
+    try { pageActions(); } catch (e) {}
     try { cardRows(); } catch (e) {}
     try { foldFilters(); } catch (e) {}
     try { selectionBar(); } catch (e) {}

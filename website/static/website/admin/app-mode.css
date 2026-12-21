@@ -122,6 +122,12 @@ html.sr-app .inline-group .table-responsive, html.sr-app .tabular { overflow-x: 
 /* ---------- Lists ---------- */
 html.sr-app #change-list-date-hierarchy { display: none !important; }
 html.sr-app .page-actions { padding: 0 0 10px !important; justify-content: flex-start !important; }
+/* Page buttons moved out of the hidden title strip by app-mode.js ("Add ..." etc.). */
+html.sr-app .sr-page-actions { display: flex !important; flex-wrap: wrap; gap: 8px; width: 100%; max-width: 100%; flex: 0 0 100%; }
+html.sr-app .sr-page-actions > a.btn {
+  float: none !important; display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 18px !important;
+  border-radius: 12px !important; background: var(--sr-gold) !important; color: #111 !important; border: 0 !important; font-size: 15px; font-weight: 700;
+}
 html.sr-app #change-list-filters { padding: 0 0 10px !important; }
 html.sr-app #changelist-search { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 html.sr-app #changelist-search .form-group { margin: 0 !important; }
